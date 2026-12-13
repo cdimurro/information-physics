@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "information-physics"
+version = "0.1.0"
+description = "The Physics of Information Capital: observation channels, identifiability, Value of Information and vector Real-Value Accounts."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Christopher DiMurro" }]
+keywords = ["exergy", "information", "value-of-information", "thermodynamics", "identifiability"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff>=0.6"]
+
+[project.scripts]
+information-physics = "information_physics.cli:main"
+information-physics-mcp = "information_physics.mcp_server:main"
+
+[project.urls]
+Homepage = "https://github.com/cdimurro/information-physics"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+information_physics = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# UP is intentionally omitted: this library supports Python 3.9, so
+# typing.Dict/List/Tuple and Optional remain the portable spelling.
+select = ["E", "F", "I", "W", "B"]
+
+[tool.ruff.format]
+quote-style = "double"
