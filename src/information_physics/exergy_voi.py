@@ -2,14 +2,15 @@
 
 A sensor is worth what the exergy destruction it prevents is worth. This module
 prices observation channels in ``MWh_ex`` (and the equivalent avoided entropy
-generation in ``MJ/K``) rather than in abstract utility units.
+generation in ``MJ/K``), with optional non-blended currency equivalents when an
+explicit ``exergy_price_per_mwh_ex`` is supplied.
 """
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Dict, List, Mapping, Sequence, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .channels import ObservationChannel
 from .identification import WorldState
@@ -28,6 +29,7 @@ __all__ = [
     "ExergyVoIError",
     "ExergyValueOfInformation",
     "entropy_from_exergy",
+    "exergy_cost_from_currency",
     "value_of_exergy_information",
 ]
 
@@ -38,6 +40,19 @@ def entropy_from_exergy(exergy_mwh: float, sink_c: float) -> float:
     if sink_k <= 0.0:
         raise ExergyVoIError("sink temperature must be above absolute zero")
     return exergy_mwh * MJ_PER_MWH / sink_k
+
+
+def exergy_cost_from_currency(cost_currency: float, price_per_mwh_ex: float) -> float:
+    """Convert a monetary sensor/audit cost into its ``MWh_ex`` equivalent."""
+    if not math.isfinite(cost_currency) or cost_currency < 0.0:
+        raise ExergyVoIError(
+            f"cost_currency must be finite and non-negative, got {cost_currency!r}"
+        )
+    if not math.isfinite(price_per_mwh_ex) or price_per_mwh_ex <= 0.0:
+        raise ExergyVoIError(
+            f"price_per_mwh_ex must be finite and positive, got {price_per_mwh_ex!r}"
+        )
+    return cost_currency / price_per_mwh_ex
 
 
 @dataclass(frozen=True)
@@ -52,9 +67,10 @@ class ExergyValueOfInformation:
     net_value_of_information_mwh_ex: float
     evsi_mj_per_k_avoided: float
     ranked_channels: Tuple[Dict[str, object], ...]
+    exergy_price_per_mwh_ex: Optional[float] = None
 
     def to_dict(self) -> Dict[str, object]:
-        return {
+        payload: Dict[str, object] = {
             "current_channel_id": self.current_channel_id,
             "sink_c": self.sink_c,
             "expected_exergy_destruction_mwh_ex": self.expected_exergy_destruction_mwh_ex,
@@ -64,6 +80,9 @@ class ExergyValueOfInformation:
             "evsi_mj_per_k_avoided": self.evsi_mj_per_k_avoided,
             "ranked_channels": [dict(item) for item in self.ranked_channels],
         }
+        if self.exergy_price_per_mwh_ex is not None:
+            payload["exergy_price_per_mwh_ex"] = self.exergy_price_per_mwh_ex
+        return payload
 
 
 def _posterior(
@@ -88,15 +107,20 @@ def value_of_exergy_information(
     candidate_channels: Sequence[ObservationChannel] = (),
     *,
     sink_c: float = 20.0,
+    exergy_price_per_mwh_ex: Optional[float] = None,
 ) -> ExergyValueOfInformation:
     """Expected ``MWh_ex`` and ``MJ/K`` avoided by deploying a better channel.
 
     The decision is which destruction mechanism to address: addressing a world
-    removes exactly that world's exergy destruction, so residual destruction is
+    removes that world's exergy destruction, so residual destruction is
     ``total - max_w p(w) * x_w``. Channel ``cost`` is denominated in ``MWh_ex``.
     """
     if not worlds_with_x_dest:
         raise ExergyVoIError("at least one world is required")
+    if exergy_price_per_mwh_ex is not None and (
+        not math.isfinite(exergy_price_per_mwh_ex) or exergy_price_per_mwh_ex < 0.0
+    ):
+        raise ExergyVoIError("exergy_price_per_mwh_ex must be finite and non-negative")
     losses: Dict[str, float] = {}
     for world in worlds_with_x_dest:
         if world.exergy_destroyed_mwh is None:
@@ -128,16 +152,19 @@ def value_of_exergy_information(
     ranked: List[Dict[str, object]] = []
     for channel in [current_channel, *candidate_channels]:
         gain = max(0.0, prior_residual - residual(channel))
-        ranked.append(
-            {
-                "channel_id": channel.id,
-                "description": channel.description,
-                "evsi_mwh_ex": gain,
-                "cost_mwh_ex": channel.cost,
-                "net_value_of_information_mwh_ex": gain - channel.cost,
-                "evsi_mj_per_k_avoided": entropy_from_exergy(gain, sink_c),
-            }
-        )
+        net = gain - channel.cost
+        entry: Dict[str, object] = {
+            "channel_id": channel.id,
+            "description": channel.description,
+            "evsi_mwh_ex": gain,
+            "cost_mwh_ex": channel.cost,
+            "net_value_of_information_mwh_ex": net,
+            "evsi_mj_per_k_avoided": entropy_from_exergy(gain, sink_c),
+        }
+        if exergy_price_per_mwh_ex is not None:
+            entry["evsi_currency_equivalent"] = gain * exergy_price_per_mwh_ex
+            entry["net_voi_currency_equivalent"] = net * exergy_price_per_mwh_ex
+        ranked.append(entry)
     ranked.sort(
         key=lambda item: (-float(item["net_value_of_information_mwh_ex"]), str(item["channel_id"]))
     )
@@ -150,4 +177,5 @@ def value_of_exergy_information(
         net_value_of_information_mwh_ex=evsi - current_channel.cost,
         evsi_mj_per_k_avoided=entropy_from_exergy(evsi, sink_c),
         ranked_channels=tuple(ranked),
+        exergy_price_per_mwh_ex=exergy_price_per_mwh_ex,
     )

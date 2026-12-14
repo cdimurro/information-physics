@@ -167,7 +167,7 @@ def test_no_third_party_runtime_dependencies():
 
 def test_license_is_mit():
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert re.search(r'^license\s*=\s*\{\s*text\s*=\s*"MIT"', text, re.MULTILINE)
+    assert re.search(r'^license\s*=\s*"MIT"', text, re.MULTILINE)
     license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
     assert license_text.startswith("MIT License")
     assert "Christopher DiMurro" in license_text
@@ -176,8 +176,12 @@ def test_license_is_mit():
 
 def test_package_version_matches_pyproject():
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert re.search(r'^version\s*=\s*"0.1\.0"', text, re.MULTILINE)
-    assert (SRC / "information_physics" / "_version.py").read_text().strip().endswith('"0.1.0"')
+    py_match = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
+    assert py_match is not None
+    ver_text = (SRC / "information_physics" / "_version.py").read_text(encoding="utf-8")
+    ver_match = re.search(r'^__version__\s*=\s*"([^"]+)"', ver_text, re.MULTILINE)
+    assert ver_match is not None
+    assert py_match.group(1) == ver_match.group(1)
 
 
 def test_no_private_repository_paths_are_referenced():

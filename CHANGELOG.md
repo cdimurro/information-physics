@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to `information-physics` are documented in this file.
+
+## [0.2.0] - 2026-12-13
+
+### Added
+- **Closed-Loop Real-World Decision & Capital Allocation Engine (`decision_policy.py`, `_decision_core.py`, `_decision_portfolio.py`, `_decision_io.py`, `_decision_format.py`, `_schemas_decision.py`)**:
+  - `DecisionOption`: structured representation of a real-world capital intervention with `upfront_cost_currency`, state-dependent `financial_payoff_by_world`, `exergy_avoided_by_world`, named per-option and per-world `guardrails`, and separate affected-party `externalities_by_world`.
+  - `evaluate_decision_policy(...)`: compares competing actions under physical uncertainty and pre-commitment `checks`, returning a 4-state verdict (`act_now`, `check_first` with an exact signal-by-signal contingency playbook, `do_not_act`, or `blocked_by_guardrail`), `EVPI`, blind-action downside, disqualified options with named guardrail breaches, and non-compensatory per-party accounts.
+  - `allocate_decision_portfolio(...)`: jointly allocates a constrained capital budget (`budget_currency`, optional `max_projects`, `capital_basis="expected"|"worst_case_peak"`) across multiple projects by feeding each project's admissible `act_now` tiers and `check_first` contingency playbooks into the exact MCKP solver, with certified optimality, Value of Computation gain vs. top-1 greedy, and automatic guardrail quarantine.
+- **The Physics of Measurement Economics (`measurement.py`, `_portfolio.py`)**:
+  - `sensor_channel(id, worlds, accuracy=..., cost=...)`: ergonomic sensor constructor without hand-writing stochastic matrices.
+  - `price_measurement(...)`: one-call evaluation quantifying the **Cost of Blindness (`F0`)** in `MWh_ex`, `MJ/K`, hidden `bits` (Data Processing Inequality), and real money (`$`), alongside per-sensor `EVSI`, net dollar VoI, ROI multiple, payback period, break-even `$/MWh_ex`, and automatic non-compensatory status-quo vs. measured accounts.
+  - `rank_measurement_portfolio(cases, budget_currency=..., max_deployments=..., work_budget_units=..., optimizer="exact_mckp")`: exact Multiple-Choice Knapsack (MCKP) allocator (`_portfolio_opt.py`, `_portfolio_voc.py`) with intra-class dominance pruning, LP + cardinality upper-bound certificates, optional Bienstock cardinality cap (`max_deployments`), Value of Computation (`VoC`) decomposition (`V1-V0`, `V3-V1`, `V3-V2`), and automatic guardrail quarantine.
+- **Resource-Bounded Identifiability (`complexity.py`, `_complexity_io.py`)**:
+  - `ComputeBudgetStep` and `evaluate_resource_bounded_identifiability(...)` evaluating deterministic anytime verification channel ladders `C0(B)` over integer compute budgets, minimum identifying budget `B*`, computational gap (`EVPI - EVSI`), real measured compute energy (`MWh_ex`, `MJ/K`), net Value of Computation, and non-compensatory `admissible = False` gating when unidentified within `authorized_budget_units`.
+- **Research Lane Receipts (`research/`)**:
+  - Formal Lean 4 proofs (`research/lean/InformationPhysicsProofs.lean`, 7 theorems, 0 errors, 0 `sorry`) and Wolfram Engine 15.0 symbolic & exact-ILP benchmark receipts (`research/wolfram/verify_complexity_and_voi.wls`).
+- **Tailored Non-Compensatory Physical-Economic Accounting (`accounts.py`)**:
+  - Named `guardrails: Mapping[str, Optional[bool]]` on `RealValueAccount` and `build_real_value_account` (any breached or unverified guardrail blocks admissibility by name).
+  - `RealValueAccount.disclosure_summary()` separating priced financial capture, quantified unpriced physics, protected constraints, and `F0` unresolved status (`shadow_prices_invented=False`).
+  - `fidelity_counts` and `blocked_accounts` disclosures on `account_portfolio_summary`.
+  - Optional `currency` field on `RealValueAccount`.
+- **Additional Core Ergonomics**:
+  - Public channel helpers `blind_channel`, `perfect_channel`, and `binary_sensor_channel`.
+  - `relation="at_most"` support in `evaluate_channel_identification`.
+  - `exergy_cost_from_currency` and optional non-blended `exergy_price_per_mwh_ex` on `value_of_exergy_information`.
+  - `export_value_case` now accepts `RealValueAccount` instances directly as well as dicts.
+  - Zero-dependency executive report renderer `render_value_case_report(payload, fmt="markdown"|"html")`.
+  - Three new worked cases (`data_center_cooling_telemetry`, `facility_acquisition_diligence`, `commodity_grade_pricing`), bringing total worked examples to 7 with domain tags.
+- **MCP Server (curated 10 read-only tools — keeping the 4-server Exergy Lab stack at 60 tools exact)**:
+  - Added hero decision tools `evaluate_decision_policy` and `allocate_decision_portfolio`, plus `price_measurement`, `rank_measurement_portfolio`, `evaluate_resource_bounded_identifiability`, and `export_value_case`, alongside `evaluate_channel_identification`, `compute_channel_projection`, `build_real_value_account`, and `verify_value_case`.
+  - Full nested JSON Schemas (`schemas.py`, `_schemas_decision.py`), `readOnlyHint` annotations, `initialize` instructions, protocol version negotiation, and structured error hints.
+- **CLI (`information-physics`)**:
+  - Added `policy`, `allocate` (with `--budget`, `--max-projects`, `--capital-basis`), `measure`, `budget` (with `--max-deployments` and `--optimizer`), `rbi`, `project`, `report`, `schema [name] [--template]`, and `doctor` subcommands.
+  - Upgraded `examples`, `identify`, and `exergy-voi` human output with ranked recommendations.
+  - Fixed `verify-case` to return exit code `1` on tampered or invalid passports.
+- **Documentation, Examples & CI**:
+  - Added runnable `examples/quickstart.py`, `examples/heat_pump_decision_policy.json`, `examples/facility_capital_allocation.json`, `examples/steam_sensor_economics.json`, `examples/plant_measurement_budget.json`, `examples/resource_bounded_verification.json`, `examples/facility_acquisition.json`, `examples/commodity_pricing.json`, and `examples/steam_sensor_voi.json`.
+  - Added `docs/investor-and-business-guide.md`, `docs/agent-integration.md`, `docs/worked-examples.md`, `CITATION.cff`, `SECURITY.md`, and `CONTRIBUTING.md`.
+  - Expanded GitHub Actions CI to Ubuntu, Windows, and macOS.
+
+## [0.1.0] - 2026-10-20
+
+- Initial public MIT release of Layer 5 of the Exergy Lab stack on PyPI and the official MCP Registry.

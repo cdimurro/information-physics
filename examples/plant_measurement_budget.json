@@ -1,0 +1,76 @@
+{
+  "budget_currency": 12000.0,
+  "cases": [
+    {
+      "case_id": "boiler-steam-header",
+      "title": "Plant boiler steam header telemetry",
+      "currency": "USD",
+      "exergy_price_per_mwh_ex": 110.0,
+      "affected_party": "plant_operator",
+      "guardrails": {
+        "boiler_pressure_limit": true
+      },
+      "worlds": [
+        {"id": "low_180C", "probability": 0.5, "exergy_destroyed_mwh": 260.0},
+        {"id": "high_300C", "probability": 0.5, "exergy_destroyed_mwh": 80.0}
+      ],
+      "candidate_measurements": [
+        {"id": "header_thermocouple", "accuracy": 0.90, "cost": 1800.0},
+        {"id": "steam_massflow_audit", "accuracy": 1.0, "cost": 2100.0}
+      ]
+    },
+    {
+      "case_id": "data-center-cooling-loop",
+      "title": "Data-center cooling return telemetry",
+      "currency": "USD",
+      "exergy_price_per_mwh_ex": 95.0,
+      "affected_party": "data_center_operator",
+      "guardrails": {
+        "ashrae_rack_thermal_limit": true
+      },
+      "worlds": [
+        {"id": "warm_52C", "probability": 0.55, "exergy_destroyed_mwh": 480.0},
+        {"id": "cool_36C", "probability": 0.45, "exergy_destroyed_mwh": 240.0}
+      ],
+      "candidate_measurements": [
+        {"id": "return_rtd_node", "accuracy": 0.85, "cost": 4200.0},
+        {"id": "full_aisle_rtd_array", "accuracy": 1.0, "cost": 5700.0}
+      ]
+    },
+    {
+      "case_id": "copper-scrap-assay",
+      "title": "Secondary copper feedstock assay",
+      "currency": "USD",
+      "exergy_price_per_mwh_ex": 90.0,
+      "affected_party": "refinery_operator",
+      "guardrails": {
+        "smelter_impurity_limit": true
+      },
+      "worlds": [
+        {"id": "rich_scrap", "probability": 0.5, "exergy_destroyed_mwh": 320.0},
+        {"id": "mixed_scrap", "probability": 0.5, "exergy_destroyed_mwh": 140.0}
+      ],
+      "candidate_measurements": [
+        {"id": "handheld_xrf_spot", "accuracy": 0.88, "cost": 3500.0},
+        {"id": "inline_xrf_conveyor", "accuracy": 1.0, "cost": 4300.0}
+      ]
+    },
+    {
+      "case_id": "unpermitted-flare-recovery",
+      "title": "Unpermitted high-pressure flare gas meter",
+      "currency": "USD",
+      "exergy_price_per_mwh_ex": 140.0,
+      "affected_party": "refinery_operator",
+      "guardrails": {
+        "relief_valve_safety_certified": false
+      },
+      "worlds": [
+        {"id": "high_flare", "probability": 0.5, "exergy_destroyed_mwh": 600.0},
+        {"id": "low_flare", "probability": 0.5, "exergy_destroyed_mwh": 150.0}
+      ],
+      "candidate_measurements": [
+        {"id": "flare_ultrasonic", "accuracy": 1.0, "cost": 2500.0}
+      ]
+    }
+  ]
+}

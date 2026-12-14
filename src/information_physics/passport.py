@@ -51,7 +51,10 @@ def export_value_case(
         "generator_version": _version.__version__,
         "case_id": case_id,
         "title": title,
-        "accounts": [dict(account) for account in accounts],
+        "accounts": [
+            account.to_dict() if hasattr(account, "to_dict") else dict(account)
+            for account in accounts
+        ],
         "identification": dict(identification) if identification else None,
         "exergy_value_of_information": (
             dict(exergy_value_of_information) if exergy_value_of_information else None

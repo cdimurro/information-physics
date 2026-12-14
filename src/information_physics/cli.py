@@ -9,104 +9,127 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from pathlib import Path
+from typing import Optional, Sequence
 
 from . import _version
+from ._cli_format import (
+    doctor_summary,
+    emit,
+    format_bridge_ledger,
+    format_exergy_voi,
+    format_identification,
+    format_measurement_economics,
+    format_measurement_portfolio,
+    format_projection,
+    format_worked_example,
+    load_json_object,
+    parse_channels,
+    parse_worlds,
+)
+from ._complexity_io import (
+    evaluate_resource_bounded_identifiability_from_dict,
+    format_resource_bounded_identifiability,
+)
+from ._decision_format import format_decision_policy, format_decision_portfolio
+from ._decision_io import (
+    allocate_decision_portfolio_from_dict,
+    evaluate_decision_policy_from_dict,
+)
+from ._portfolio import price_measurement_from_dict, rank_measurement_portfolio
 from .accounts import build_real_value_account
-from .canonical import canonical_json
-from .channels import ObservationChannel
+from .channels import channel_projection
 from .examples import WORKED_EXAMPLES, list_worked_examples, run_worked_example
 from .exergy_bridge import from_exergy_ledger_record, from_exergy_match
 from .exergy_voi import value_of_exergy_information
-from .identification import (
-    WorldState,
-    evaluate_channel_identification,
-)
+from .identification import evaluate_channel_identification
+from .mcp_server import TOOLS
+from .mcp_server import main as mcp_main
 from .passport import verify_value_case
-
-
-def _load(path: str) -> Dict[str, Any]:
-    if path == "-":
-        payload = json.load(sys.stdin)
-    else:
-        with open(path, "r", encoding="utf-8") as handle:
-            payload = json.load(handle)
-    if not isinstance(payload, dict):
-        raise SystemExit("input must be a JSON object")
-    return payload
-
-
-def _emit(payload: Any, as_json: bool, lines: Sequence[str] = ()) -> int:
-    if as_json:
-        print(canonical_json(payload))
-        return 0
-    for line in lines:
-        print(line)
-    return 0
-
-
-def _worlds(payload: Sequence[Mapping[str, Any]]) -> List[WorldState]:
-    return [
-        WorldState(
-            id=str(item["id"]),
-            description=str(item.get("description", "")),
-            value=float(item["value"]),
-            probability=item.get("probability"),
-            protected_requirement_met=bool(item.get("protected_requirement_met", True)),
-            exergy_destroyed_mwh=item.get("exergy_destroyed_mwh"),
-        )
-        for item in payload
-    ]
-
-
-def _channels(payload: Sequence[Mapping[str, Any]]) -> List[ObservationChannel]:
-    return [
-        ObservationChannel(
-            id=str(item["id"]),
-            matrix={str(w): dict(row) for w, row in dict(item["matrix"]).items()},
-            description=str(item.get("description", "")),
-            cost=float(item.get("cost", 0.0)),
-        )
-        for item in payload
-    ]
+from .report import REPORT_FORMATS, render_value_case_report
+from .schemas import SCHEMA_NAMES, get_schema, starter_template
 
 
 def cmd_examples(args: argparse.Namespace) -> int:
     if args.name:
         case = run_worked_example(args.name)
-        lines = [
-            case["title"],
-            case["narrative"],
-            f"claim_status = {case['identification']['claim_status']}",
-            f"go_permitted = {case['identification']['go_permitted']}",
-            f"passport digest = {case['value_case']['digest']}",
-        ]
-        return _emit(case, args.json, lines)
+        return emit(case, args.json, format_worked_example(case))
     catalogue = list_worked_examples()
-    return _emit(catalogue, args.json, [f"{item['id']}: {item['title']}" for item in catalogue])
+    return emit(
+        catalogue,
+        args.json,
+        [f"{item['id']} [{item['domain']}]: {item['title']}" for item in catalogue],
+    )
+
+
+def cmd_policy(args: argparse.Namespace) -> int:
+    result = evaluate_decision_policy_from_dict(load_json_object(args.input)).to_dict()
+    return emit(result, args.json, format_decision_policy(result))
+
+
+def cmd_allocate(args: argparse.Namespace) -> int:
+    payload = load_json_object(args.input)
+    if args.budget is not None:
+        payload = {**payload, "budget_currency": float(args.budget)}
+    if args.max_projects is not None:
+        payload = {**payload, "max_projects": int(args.max_projects)}
+    if args.capital_basis is not None:
+        payload = {**payload, "capital_basis": str(args.capital_basis)}
+    result = allocate_decision_portfolio_from_dict(payload)
+    return emit(result, args.json, format_decision_portfolio(result))
+
+
+def cmd_measure(args: argparse.Namespace) -> int:
+    result = price_measurement_from_dict(load_json_object(args.input)).to_dict()
+    return emit(result, args.json, format_measurement_economics(result))
+
+
+def cmd_budget(args: argparse.Namespace) -> int:
+    payload = load_json_object(args.input)
+    cases = [price_measurement_from_dict(item) for item in payload["cases"]]
+    budget = args.budget if args.budget is not None else payload.get("budget_currency")
+    max_dep = (
+        args.max_deployments if args.max_deployments is not None else payload.get("max_deployments")
+    )
+    result = rank_measurement_portfolio(
+        cases,
+        budget_currency=None if budget is None else float(budget),
+        max_deployments=None if max_dep is None else int(max_dep),
+        work_budget_units=int(payload.get("work_budget_units", 50_000)),
+        optimizer=str(args.optimizer or payload.get("optimizer", "exact_mckp")),
+    )
+    return emit(result, args.json, format_measurement_portfolio(result))
+
+
+def cmd_rbi(args: argparse.Namespace) -> int:
+    result = evaluate_resource_bounded_identifiability_from_dict(
+        load_json_object(args.input)
+    ).to_dict()
+    return emit(result, args.json, format_resource_bounded_identifiability(result))
 
 
 def cmd_identify(args: argparse.Namespace) -> int:
-    payload = _load(args.input)
+    payload = load_json_object(args.input)
     result = evaluate_channel_identification(
         claim=str(payload["claim"]),
         threshold=float(payload["threshold"]),
-        worlds=_worlds(payload["worlds"]),
-        channels=_channels(payload["channels"]),
+        worlds=parse_worlds(payload["worlds"]),
+        channels=parse_channels(payload["channels"]),
         current_channel_id=str(payload["current_channel_id"]),
+        relation=str(payload.get("relation", "at_least")),
     ).to_dict()
-    lines = [
-        f"claim_status = {result['claim_status']}",
-        f"identified interval = {result['identified_value_interval']}",
-        f"go_permitted = {result['go_permitted']}",
-        f"evpi = {result['evpi']:.6g}  evsi = {result['evsi']:.6g}",
-        f"net VoI = {result['net_value_of_information']:.6g}",
-    ]
-    return _emit(result, args.json, lines)
+    return emit(result, args.json, format_identification(result))
+
+
+def cmd_project(args: argparse.Namespace) -> int:
+    payload = load_json_object(args.input)
+    channel = parse_channels([payload["channel"]])[0]
+    result = channel_projection(payload["p"], payload["q"], channel).to_dict()
+    return emit(result, args.json, format_projection(result))
 
 
 def cmd_account(args: argparse.Namespace) -> int:
-    payload = _load(args.input)
+    payload = load_json_object(args.input)
     account = build_real_value_account(
         id=str(payload["id"]),
         label=str(payload["label"]),
@@ -117,72 +140,85 @@ def cmd_account(args: argparse.Namespace) -> int:
         dimensions=payload.get("dimensions") or {},
         protected_threshold_met=payload.get("protected_threshold_met"),
         notes=payload.get("notes") or (),
+        currency=payload.get("currency"),
+        guardrails=payload.get("guardrails"),
     ).to_dict()
     lines = [
         f"{account['label']} ({account['affected_party']}) admissible = {account['admissible']}",
         *[f"  - {reason}" for reason in account["inadmissibility_reasons"]],
     ]
-    return _emit(account, args.json, lines)
+    return emit(account, args.json, lines)
 
 
 def cmd_exergy_voi(args: argparse.Namespace) -> int:
-    payload = _load(args.input)
+    payload = load_json_object(args.input)
+    price = payload.get("exergy_price_per_mwh_ex")
     result = value_of_exergy_information(
-        _worlds(payload["worlds_with_x_dest"]),
-        _channels([payload["current_channel"]])[0],
-        _channels(payload.get("candidate_channels") or []),
+        parse_worlds(payload["worlds_with_x_dest"]),
+        parse_channels([payload["current_channel"]])[0],
+        parse_channels(payload.get("candidate_channels") or []),
         sink_c=float(payload.get("sink_c", 20.0)),
+        exergy_price_per_mwh_ex=None if price is None else float(price),
     ).to_dict()
-    lines = [
-        f"expected X_dest = {result['expected_exergy_destruction_mwh_ex']:.6g} MWh_ex",
-        f"EVSI = {result['evsi_mwh_ex']:.6g} MWh_ex",
-        f"net VoI = {result['net_value_of_information_mwh_ex']:.6g} MWh_ex",
-        f"entropy avoided = {result['evsi_mj_per_k_avoided']:.6g} MJ/K",
-        f"at T0 = {result['sink_c']} C",
-    ]
-    return _emit(result, args.json, lines)
+    return emit(result, args.json, format_exergy_voi(result))
 
 
 def cmd_bridge(args: argparse.Namespace) -> int:
-    payload = _load(args.input)
+    payload = load_json_object(args.input)
     if args.kind == "match":
         account = from_exergy_match(payload).to_dict()
-        return _emit(
-            account, args.json, [f"{account['label']}: admissible = {account['admissible']}"]
-        )
+        msg = f"{account['label']}: admissible = {account['admissible']}"
+        return emit(account, args.json, [msg])
     interop = from_exergy_ledger_record(
         payload,
         sink_c=float(payload.get("sink_c", 20.0)),
         demand_fx=float(payload.get("demand_fx", 0.5)),
     ).to_dict()
-    lines = [
-        f"{interop['record_id']} fidelity = {interop['fidelity_tier']}",
-        f"unidentified = {interop['unidentified']}",
-        f"retention = {interop['projection']['information_retention_ratio']:.6g}",
-        f"recommendation = {interop['measurement_recommendation']['action']}: "
-        f"{interop['measurement_recommendation']['reason']}",
-    ]
-    return _emit(interop, args.json, lines)
+    return emit(interop, args.json, format_bridge_ledger(interop))
 
 
 def cmd_verify_case(args: argparse.Namespace) -> int:
-    payload = _load(args.input)
-    result = verify_value_case(payload)
+    result = verify_value_case(load_json_object(args.input))
     lines = [
         f"valid = {result['valid']}",
         f"case_id = {result['case_id']}",
         f"recomputed digest = {result['recomputed_digest']}",
         "certifies source truth = False; authorizes spending = False",
     ]
-    return _emit(result, args.json, lines)
+    return emit(result, args.json, lines, exit_code=0 if result["valid"] else 1)
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    rendered = render_value_case_report(load_json_object(args.input), fmt=args.format)
+    if args.output:
+        target = Path(args.output)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(rendered, encoding="utf-8")
+        print(f"wrote {target}", file=sys.stderr)
+    else:
+        print(rendered, end="")
+    return 0
+
+
+def cmd_schema(args: argparse.Namespace) -> int:
+    if not args.name:
+        return emit({"schemas": list(SCHEMA_NAMES)}, args.json, list(SCHEMA_NAMES))
+    data = starter_template(args.name) if args.template else get_schema(args.name)
+    print(json.dumps(data, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    payload, lines = doctor_summary(_version.__version__, len(WORKED_EXAMPLES), len(TOOLS))
+    return emit(payload, args.json, lines)
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="information-physics",
         description=(
-            "The Physics of Information Capital: channels, identification, "
-            "Value of Information, Real-Value Accounts."
+            "Information Physics: The Physics of Measurement Economics and "
+            "Non-Compensatory Physical-Economic Accounting."
         ),
     )
     parser.add_argument(
@@ -190,27 +226,43 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    examples = sub.add_parser("examples", help="list or run the four worked examples")
+    examples = sub.add_parser("examples", help="list or run the seven worked examples")
     examples.add_argument("name", nargs="?", choices=sorted(WORKED_EXAMPLES))
     examples.add_argument("--json", action="store_true")
     examples.set_defaults(func=cmd_examples)
 
-    identify = sub.add_parser(
-        "identify", help="evaluate channel identification and value of information"
+    for cmd_name, help_text, handler in (
+        ("policy", "evaluate actions and checks -> ACT_NOW / CHECK_FIRST playbook", cmd_policy),
+        ("measure", "price F0 blindness and sensor ROI in MWh_ex, MJ/K, and $", cmd_measure),
+        ("identify", "evaluate identification and value of information", cmd_identify),
+        ("project", "project distributions through a channel (DPI audit)", cmd_project),
+        ("account", "build a non-compensatory vector Real-Value Account", cmd_account),
+        ("exergy-voi", "thermodynamic value of information in MWh_ex and MJ/K", cmd_exergy_voi),
+        ("verify-case", "verify a Value Case passport digest", cmd_verify_case),
+        ("rbi", "evaluate Resource-Bounded Identifiability over compute budgets", cmd_rbi),
+    ):
+        p = sub.add_parser(cmd_name, help=help_text)
+        p.add_argument("--input", required=True, help="JSON payload path, or - for stdin")
+        p.add_argument("--json", action="store_true")
+        p.set_defaults(func=handler)
+
+    alloc = sub.add_parser("allocate", help="allocate capital across competing decisions (MCKP)")
+    alloc.add_argument("--input", required=True, help="JSON portfolio path, or - for stdin")
+    alloc.add_argument("--budget", type=float, default=None, help="override budget_currency")
+    alloc.add_argument("--max-projects", type=int, default=None, help="max projects funded")
+    alloc.add_argument("--capital-basis", choices=["expected", "worst_case_peak"], default=None)
+    alloc.add_argument("--json", action="store_true")
+    alloc.set_defaults(func=cmd_allocate)
+
+    bud = sub.add_parser(
+        "budget", help="allocate a measurement budget across blind physical assets"
     )
-    identify.add_argument("--input", required=True, help="JSON payload path, or - for stdin")
-    identify.add_argument("--json", action="store_true")
-    identify.set_defaults(func=cmd_identify)
-
-    account = sub.add_parser("account", help="build a vector Real-Value Account")
-    account.add_argument("--input", required=True)
-    account.add_argument("--json", action="store_true")
-    account.set_defaults(func=cmd_account)
-
-    voi = sub.add_parser("exergy-voi", help="thermodynamic value of information in MWh_ex and MJ/K")
-    voi.add_argument("--input", required=True)
-    voi.add_argument("--json", action="store_true")
-    voi.set_defaults(func=cmd_exergy_voi)
+    bud.add_argument("--input", required=True, help="JSON portfolio path, or - for stdin")
+    bud.add_argument("--budget", type=float, default=None, help="override budget_currency ceiling")
+    bud.add_argument("--max-deployments", type=int, default=None, help="max assets deployed")
+    bud.add_argument("--optimizer", choices=["exact_mckp", "greedy_top1"], default=None)
+    bud.add_argument("--json", action="store_true")
+    bud.set_defaults(func=cmd_budget)
 
     bridge = sub.add_parser("bridge", help="ingest an Exergy Match or exergy-ledger record")
     bridge.add_argument("kind", choices=["match", "ledger"])
@@ -218,10 +270,24 @@ def build_parser() -> argparse.ArgumentParser:
     bridge.add_argument("--json", action="store_true")
     bridge.set_defaults(func=cmd_bridge)
 
-    verify = sub.add_parser("verify-case", help="verify a Value Case passport digest")
-    verify.add_argument("--input", required=True)
-    verify.add_argument("--json", action="store_true")
-    verify.set_defaults(func=cmd_verify_case)
+    rep = sub.add_parser("report", help="render a Value Case passport to Markdown or HTML")
+    rep.add_argument("--input", required=True)
+    rep.add_argument("--format", choices=REPORT_FORMATS, default="markdown")
+    rep.add_argument("--output", default=None)
+    rep.set_defaults(func=cmd_report)
+
+    sch = sub.add_parser("schema", help="print JSON Schema or starter --template for a command")
+    sch.add_argument("name", nargs="?", choices=SCHEMA_NAMES)
+    sch.add_argument("--template", action="store_true", help="emit a ready-to-edit JSON template")
+    sch.add_argument("--json", action="store_true")
+    sch.set_defaults(func=cmd_schema)
+
+    doc = sub.add_parser("doctor", help="check environment, CLI, and MCP tool readiness")
+    doc.add_argument("--json", action="store_true")
+    doc.set_defaults(func=cmd_doctor)
+    sub.add_parser("mcp", help="run the stdio JSON-RPC MCP server").set_defaults(
+        func=lambda _args: mcp_main()
+    )
     return parser
 
 

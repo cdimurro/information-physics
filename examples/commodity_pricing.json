@@ -1,0 +1,61 @@
+{
+  "claim": "feedstock lot meets smelter spec with positive margin",
+  "threshold": 0.0,
+  "relation": "at_least",
+  "current_channel_id": "tonnage_manifest_only",
+  "worlds": [
+    {
+      "id": "high_grade_concentrate",
+      "description": "2.8% contained metal, low moisture",
+      "value": 420000.0,
+      "probability": 0.4,
+      "protected_requirement_met": true
+    },
+    {
+      "id": "standard_grade",
+      "description": "1.6% contained metal, on-spec",
+      "value": 110000.0,
+      "probability": 0.35,
+      "protected_requirement_met": true
+    },
+    {
+      "id": "off_spec_penalty",
+      "description": "0.7% grade, smelter impurity breach",
+      "value": -520000.0,
+      "probability": 0.25,
+      "protected_requirement_met": false
+    }
+  ],
+  "channels": [
+    {
+      "id": "tonnage_manifest_only",
+      "description": "bill of lading tonnage only (F0)",
+      "cost": 0.0,
+      "matrix": {
+        "high_grade_concentrate": {"manifest": 1.0},
+        "standard_grade": {"manifest": 1.0},
+        "off_spec_penalty": {"manifest": 1.0}
+      }
+    },
+    {
+      "id": "inline_xrf_assay",
+      "description": "$4,500 inline XRF + moisture assay",
+      "cost": 4500.0,
+      "matrix": {
+        "high_grade_concentrate": {"high": 0.95, "mid": 0.05},
+        "standard_grade": {"high": 0.05, "mid": 0.95},
+        "off_spec_penalty": {"reject": 1.0}
+      }
+    },
+    {
+      "id": "full_fire_assay",
+      "description": "$28,000 referee lab assay",
+      "cost": 28000.0,
+      "matrix": {
+        "high_grade_concentrate": {"high_grade_concentrate": 1.0},
+        "standard_grade": {"standard_grade": 1.0},
+        "off_spec_penalty": {"off_spec_penalty": 1.0}
+      }
+    }
+  ]
+}

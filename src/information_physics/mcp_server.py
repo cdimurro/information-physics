@@ -1,8 +1,9 @@
-"""Zero-dependency JSON-RPC MCP server exposing the kernel as agent tools."""
+"""Zero-dependency JSON-RPC MCP server exposing Information Physics as agent tools."""
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, Sequence
+import json
+from typing import Any, Dict, List, Mapping
 
 from . import _version
 from ._mcp_fallback import (
@@ -12,222 +13,157 @@ from ._mcp_fallback import (
     JsonRpcError,
     serve_stdio,
 )
-from .accounts import build_real_value_account
-from .channels import ObservationChannel, channel_projection
-from .examples import list_worked_examples
-from .exergy_voi import value_of_exergy_information
-from .identification import WorldState, evaluate_channel_identification
-from .passport import verify_value_case
+from ._mcp_handlers import HANDLERS
+from .accounts import ACCOUNT_TYPES, FIDELITY_TIERS, VALUE_DIMENSIONS
+from .schemas import TOOL_SCHEMAS
 
 SERVER_NAME = "information-physics"
+SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
+READ_ONLY_ANNOTATIONS: Dict[str, bool] = {
+    "readOnlyHint": True,
+    "destructiveHint": False,
+    "idempotentHint": True,
+    "openWorldHint": False,
+}
+SERVER_INSTRUCTIONS = (
+    "Information Physics is the real-world Economic and Decision Engine (Layer 5 of Exergy Lab), "
+    "built to pair with Layers 2-4 (quantity-and-quality, exergy-ledger, exergy-imperative) or "
+    "any external physical/financial simulator. START HERE with the two primary decision tools: "
+    "(1) `evaluate_decision_policy` takes competing real-world actions/interventions, uncertain "
+    "physical/economic worlds, named non-compensatory guardrails, and optional checks, and returns "
+    "ONE clear verdict (`act_now`, `check_first` with an exact signal-by-signal contingency "
+    "playbook, `do_not_act`, or `blocked_by_guardrail`); "
+    "(2) `allocate_decision_portfolio` allocates a real capital budget and project cap across "
+    "multiple competing decisions (mixing `act_now` tiers and `check_first` playbooks) via an "
+    "exact Multiple-Choice Knapsack solver while quarantining guardrail-blocked projects. "
+    "Supporting primitives (`price_measurement`, `rank_measurement_portfolio`, "
+    "`evaluate_resource_bounded_identifiability`, `evaluate_channel_identification`, "
+    "`compute_channel_projection`, `build_real_value_account`, `export_value_case`, "
+    "`verify_value_case`) cover Measurement Economics, VoI, DPI, and SHA-256 passports."
+)
 
 
-def _worlds(payload: Sequence[Mapping[str, Any]]) -> List[WorldState]:
-    return [
-        WorldState(
-            id=str(item["id"]),
-            description=str(item.get("description", "")),
-            value=float(item["value"]),
-            probability=item.get("probability"),
-            protected_requirement_met=bool(item.get("protected_requirement_met", True)),
-            exergy_destroyed_mwh=item.get("exergy_destroyed_mwh"),
-        )
-        for item in payload
-    ]
-
-
-def _channels(payload: Sequence[Mapping[str, Any]]) -> List[ObservationChannel]:
-    return [
-        ObservationChannel(
-            id=str(item["id"]),
-            matrix={str(w): dict(row) for w, row in dict(item["matrix"]).items()},
-            description=str(item.get("description", "")),
-            cost=float(item.get("cost", 0.0)),
-        )
-        for item in payload
-    ]
-
-
-def _call_evaluate(params: Mapping[str, Any]) -> Dict[str, Any]:
-    result = evaluate_channel_identification(
-        claim=str(params["claim"]),
-        threshold=float(params["threshold"]),
-        worlds=_worlds(params["worlds"]),
-        channels=_channels(params["channels"]),
-        current_channel_id=str(params["current_channel_id"]),
-    )
-    return result.to_dict()
-
-
-def _call_projection(params: Mapping[str, Any]) -> Dict[str, Any]:
-    channel = _channels([params["channel"]])[0]
-    return channel_projection(params["p"], params["q"], channel).to_dict()
-
-
-def _call_account(params: Mapping[str, Any]) -> Dict[str, Any]:
-    account = build_real_value_account(
-        id=str(params["id"]),
-        label=str(params["label"]),
-        account_type=str(params["account_type"]),
-        affected_party=str(params["affected_party"]),
-        unit=str(params.get("unit", "MWh_ex")),
-        fidelity_tier=str(params["fidelity_tier"]),
-        dimensions=params.get("dimensions") or {},
-        protected_threshold_met=params.get("protected_threshold_met"),
-        notes=params.get("notes") or (),
-    )
-    return account.to_dict()
-
-
-def _call_exergy_voi(params: Mapping[str, Any]) -> Dict[str, Any]:
-    worlds = _worlds(params["worlds_with_x_dest"])
-    current = _channels([params["current_channel"]])[0]
-    candidates = _channels(params.get("candidate_channels") or [])
-    result = value_of_exergy_information(
-        worlds, current, candidates, sink_c=float(params.get("sink_c", 20.0))
-    )
-    return result.to_dict()
+def _tool_spec(name: str, description: str) -> Dict[str, Any]:
+    return {
+        "name": name,
+        "description": description,
+        "inputSchema": TOOL_SCHEMAS[name],
+        "annotations": dict(READ_ONLY_ANNOTATIONS),
+    }
 
 
 TOOLS: List[Dict[str, Any]] = [
-    {
-        "name": "evaluate_channel_identification",
-        "description": (
-            "Identify a claim through a finite observation channel; returns intervals, "
-            "status, guardrails, EVPI, EVSI and net VoI."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "required": ["claim", "threshold", "worlds", "channels", "current_channel_id"],
-            "properties": {
-                "claim": {"type": "string"},
-                "threshold": {"type": "number"},
-                "current_channel_id": {"type": "string"},
-                "worlds": {"type": "array", "items": {"type": "object"}},
-                "channels": {"type": "array", "items": {"type": "object"}},
-            },
-        },
-    },
-    {
-        "name": "compute_channel_projection",
-        "description": (
-            "Project two world distributions through a channel and audit the "
-            "Data Processing Inequality."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "required": ["p", "q", "channel"],
-            "properties": {
-                "p": {"type": "object"},
-                "q": {"type": "object"},
-                "channel": {"type": "object"},
-            },
-        },
-    },
-    {
-        "name": "build_real_value_account",
-        "description": (
-            "Build a vector Real-Value Account with non-compensatory protected guardrails."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "required": ["id", "label", "account_type", "affected_party", "fidelity_tier"],
-            "properties": {
-                "id": {"type": "string"},
-                "label": {"type": "string"},
-                "account_type": {"type": "string"},
-                "affected_party": {"type": "string"},
-                "fidelity_tier": {"type": "string"},
-                "unit": {"type": "string"},
-                "dimensions": {"type": "object"},
-                "protected_threshold_met": {"type": ["boolean", "null"]},
-            },
-        },
-    },
-    {
-        "name": "value_of_exergy_information",
-        "description": (
-            "Thermodynamic value of information: expected MWh_ex and MJ/K avoided by a "
-            "better sensor channel."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "required": ["worlds_with_x_dest", "current_channel"],
-            "properties": {
-                "worlds_with_x_dest": {"type": "array", "items": {"type": "object"}},
-                "current_channel": {"type": "object"},
-                "candidate_channels": {"type": "array", "items": {"type": "object"}},
-                "sink_c": {"type": "number"},
-            },
-        },
-    },
-    {
-        "name": "verify_value_case",
-        "description": (
-            "Re-derive a Value Case passport digest and report what it does and does not certify."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "required": ["passport"],
-            "properties": {"passport": {"type": "object"}},
-        },
-    },
-    {
-        "name": "list_worked_examples",
-        "description": "List the four illustrative worked examples.",
-        "inputSchema": {"type": "object", "properties": {}},
-    },
+    _tool_spec(
+        "evaluate_decision_policy",
+        "PRIMARY DECISION ENGINE: Given competing real-world actions, predicted outcomes across "
+        "uncertain worlds (in currency and MWh_ex), named non-compensatory guardrails, and "
+        "optional checks, return ACT_NOW, CHECK_FIRST (with exact signal-by-signal action "
+        "playbook), DO_NOT_ACT, or BLOCKED_BY_GUARDRAIL before committing capital.",
+    ),
+    _tool_spec(
+        "allocate_decision_portfolio",
+        "PRIMARY CAPITAL ALLOCATOR: Allocate a real capital budget and optional max_projects cap "
+        "across multiple competing multi-action and check-first decisions via exact MCKP while "
+        "quarantining guardrail-blocked projects.",
+    ),
+    _tool_spec(
+        "price_measurement",
+        "Quantify the cost of physical data blindness (MWh_ex, MJ/K, nats, and real money), "
+        "rank candidate sensors/meters/audits by net $ VoI, ROI, payback, and break-even "
+        "$/MWh_ex, and emit non-compensatory status-quo vs. measured accounts.",
+    ),
+    _tool_spec(
+        "rank_measurement_portfolio",
+        "Solve exact Multiple-Choice Knapsack (MCKP) allocation of an instrumentation/audit "
+        "budget across blind physical assets (with Value of Computation and optional "
+        "max_deployments cap) while quarantining guardrail-blocked cases.",
+    ),
+    _tool_spec(
+        "evaluate_resource_bounded_identifiability",
+        "Audit whether a claim and its protected guardrails are identified within an authorized "
+        "integer compute budget (B*), pricing compute cost, real compute MWh_ex, and net VoC.",
+    ),
+    _tool_spec(
+        "evaluate_channel_identification",
+        "Evaluate whether current disclosures identify a claim under partial observation; "
+        "returns identified value intervals, claim status, guardrail checks, EVPI/EVSI, and "
+        "ranked next measurements.",
+    ),
+    _tool_spec(
+        "compute_channel_projection",
+        "Project two physical-state distributions through an observation channel and audit the "
+        "Data Processing Inequality (visible vs. hidden distinguishability in nats and bits).",
+    ),
+    _tool_spec(
+        "build_real_value_account",
+        "Build a per-party non-compensatory Physical-Economic Account with named guardrails, "
+        "keeping financial cash flow, physical exergy/entropy, and protected limits separate.",
+    ),
+    _tool_spec(
+        "export_value_case",
+        "Mint a canonical, tamper-evident SHA-256 Value Case passport with explicit non-claims.",
+    ),
+    _tool_spec(
+        "verify_value_case",
+        "Re-derive a Value Case passport SHA-256 digest and report what it does not certify.",
+    ),
 ]
 
-HANDLERS = {
-    "evaluate_channel_identification": _call_evaluate,
-    "compute_channel_projection": _call_projection,
-    "build_real_value_account": _call_account,
-    "value_of_exergy_information": _call_exergy_voi,
-    "verify_value_case": lambda params: verify_value_case(params["passport"]),
-    "list_worked_examples": lambda params: {"examples": list_worked_examples()},
-}
+
+def _hint_for(tool_name: str) -> Dict[str, Any]:
+    schema = TOOL_SCHEMAS.get(tool_name, {})
+    return {
+        "required": schema.get("required", []),
+        "account_types": list(ACCOUNT_TYPES),
+        "fidelity_tiers": list(FIDELITY_TIERS),
+        "value_dimensions": list(VALUE_DIMENSIONS),
+    }
 
 
 def handle_request(method: str, params: Mapping[str, Any]) -> Any:
-    """Dispatch one MCP method, raising JSON-RPC errors on bad input."""
+    """Dispatch one MCP method, raising JSON-RPC errors with corrective hints on bad input."""
     if method == "initialize":
+        requested = str(params.get("protocolVersion") or "")
+        version = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else MCP_PROTOCOL_VERSION
         return {
-            "protocolVersion": MCP_PROTOCOL_VERSION,
+            "protocolVersion": version,
             "capabilities": {"tools": {"listChanged": False}},
             "serverInfo": {"name": SERVER_NAME, "version": _version.__version__},
+            "instructions": SERVER_INSTRUCTIONS,
         }
-    if method == "notifications/initialized":
-        return {}
-    if method == "ping":
+    if method in ("notifications/initialized", "ping"):
         return {}
     if method == "tools/list":
         return {"tools": TOOLS}
     if method == "tools/call":
         name = str(params.get("name", ""))
         if name not in HANDLERS:
-            raise JsonRpcError(INVALID_PARAMS, f"unknown tool {name!r}")
+            raise JsonRpcError(
+                INVALID_PARAMS,
+                f"unknown tool {name!r}; available tools: {sorted(HANDLERS)}",
+            )
         arguments = params.get("arguments") or {}
         if not isinstance(arguments, Mapping):
             raise JsonRpcError(INVALID_PARAMS, "arguments must be an object")
         try:
             payload = HANDLERS[name](arguments)
         except KeyError as exc:
-            raise JsonRpcError(INVALID_PARAMS, f"missing argument {exc}") from exc
+            raise JsonRpcError(
+                INVALID_PARAMS,
+                f"missing or unknown key {exc} for {name}",
+                data=_hint_for(name),
+            ) from exc
         except (TypeError, ValueError) as exc:
-            raise JsonRpcError(INVALID_PARAMS, str(exc)) from exc
-        return {"content": [{"type": "text", "text": _dumps(payload)}], "isError": False}
+            raise JsonRpcError(INVALID_PARAMS, str(exc), data=_hint_for(name)) from exc
+        return {
+            "content": [{"type": "text", "text": json.dumps(payload, sort_keys=True, indent=2)}],
+            "isError": False,
+        }
     if method == "resources/list":
         return {"resources": []}
     if method == "prompts/list":
         return {"prompts": []}
     raise JsonRpcError(METHOD_NOT_FOUND, f"unknown method {method!r}")
-
-
-def _dumps(payload: Any) -> str:
-    import json
-
-    return json.dumps(payload, sort_keys=True, indent=2)
 
 
 def main() -> int:

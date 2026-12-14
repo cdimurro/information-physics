@@ -1,0 +1,53 @@
+{
+  "case_id": "steam-header-telemetry",
+  "title": "Industrial boiler steam header telemetry",
+  "currency": "USD",
+  "exergy_price_per_mwh_ex": 110.0,
+  "sink_c": 20.0,
+  "affected_party": "plant_operator",
+  "current_fidelity": "F0",
+  "measured_fidelity": "F2",
+  "horizon_label": "annual",
+  "guardrails": {
+    "boiler_pressure_limit": true,
+    "osha_thermal_safety": true
+  },
+  "worlds": [
+    {
+      "id": "steam_180C",
+      "description": "saturated 180 C header (high destruction if unmatched)",
+      "probability": 0.4,
+      "exergy_destroyed_mwh": 260.0
+    },
+    {
+      "id": "steam_260C",
+      "description": "superheated 260 C header",
+      "probability": 0.35,
+      "exergy_destroyed_mwh": 150.0
+    },
+    {
+      "id": "steam_340C",
+      "description": "superheated 340 C header",
+      "probability": 0.25,
+      "exergy_destroyed_mwh": 75.0
+    }
+  ],
+  "current_channel": {
+    "id": "nameplate_only",
+    "description": "F0 nameplate rating and monthly gas bill only"
+  },
+  "candidate_measurements": [
+    {
+      "id": "header_thermocouple",
+      "description": "Calibrated RTD/thermocouple on steam header",
+      "accuracy": 0.95,
+      "cost": 1800.0
+    },
+    {
+      "id": "ultrasonic_flow_audit",
+      "description": "Third-party ultrasonic steam flow + thermal audit",
+      "accuracy": 1.0,
+      "cost": 12500.0
+    }
+  ]
+}

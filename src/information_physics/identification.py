@@ -1,9 +1,9 @@
 """Physical truth -> finite observation -> identified set -> value of information.
 
-An observation channel never reveals the world; it reveals a signal that is
-compatible with several worlds. This module computes exactly which worlds remain
-possible, what that implies for a claim, whether a non-compensatory protected
-requirement can be shown to hold, and what a better measurement is worth.
+An observation channel never reveals the world; it reveals a signal compatible
+with several physical states. This module computes which worlds remain possible,
+what that implies for an asset or commodity claim, whether non-compensatory
+guardrails hold, and what a better measurement is worth.
 """
 
 from __future__ import annotations
@@ -15,11 +15,12 @@ from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 from .channels import ChannelError, ObservationChannel
 
 STATUSES = ("supported", "not_supported", "inconclusive", "unidentified")
+CLAIM_RELATIONS = ("at_least", "at_most")
 
 
 @dataclass(frozen=True)
 class WorldState:
-    """One hypothesis about physical truth, with its real value and safeguard."""
+    """One hypothesis about physical state, with its net value and safeguard."""
 
     id: str
     description: str
@@ -90,11 +91,13 @@ class IdentificationResult:
     net_value_of_information: float
     net_gain_over_current_channel: float
     ranked_measurements: Tuple[Dict[str, object], ...] = field(default_factory=tuple)
+    relation: str = "at_least"
 
     def to_dict(self) -> Dict[str, object]:
         return {
             "channel_id": self.channel_id,
             "claim": self.claim,
+            "relation": self.relation,
             "threshold": self.threshold,
             "identified_world_ids": list(self.identified_world_ids),
             "identified_value_interval": list(self.identified_value_interval),
@@ -150,15 +153,21 @@ def _interval(values: Sequence[float]) -> Tuple[float, float]:
     return (min(values), max(values))
 
 
-def _status(interval: Tuple[float, float], threshold: float, all_worlds: int, possible: int) -> str:
+def _status(
+    interval: Tuple[float, float], threshold: float, all_worlds: int, possible: int, relation: str
+) -> str:
     low, high = interval
-    if low >= threshold:
-        return "supported"
-    if high < threshold:
-        return "not_supported"
-    if possible >= all_worlds:
-        return "unidentified"
-    return "inconclusive"
+    if relation == "at_least":
+        if low >= threshold:
+            return "supported"
+        if high < threshold:
+            return "not_supported"
+    else:
+        if high <= threshold:
+            return "supported"
+        if low > threshold:
+            return "not_supported"
+    return "unidentified" if possible >= all_worlds else "inconclusive"
 
 
 def _permitted(index: Mapping[str, WorldState], world_ids: Sequence[str]) -> bool:
@@ -166,23 +175,17 @@ def _permitted(index: Mapping[str, WorldState], world_ids: Sequence[str]) -> boo
 
 
 def _aggregate(statuses: Sequence[str]) -> str:
-    """Claim status over all signals: only unanimous readings are decisive."""
     unique = set(statuses)
-    if unique == {"supported"}:
-        return "supported"
-    if unique == {"not_supported"}:
-        return "not_supported"
-    if unique == {"unidentified"}:
-        return "unidentified"
+    for unanimous in ("supported", "not_supported", "unidentified"):
+        if unique == {unanimous}:
+            return unanimous
     return "inconclusive"
 
 
 def _best_payoff(index: Mapping[str, WorldState], posterior: Mapping[str, float]) -> float:
-    """Expected payoff of the better decision, never blending a failed guardrail."""
     if not _permitted(index, tuple(posterior)):
         return 0.0
-    expected = math.fsum(p * index[wid].value for wid, p in posterior.items())
-    return max(0.0, expected)
+    return max(0.0, math.fsum(p * index[wid].value for wid, p in posterior.items()))
 
 
 def _perfect_information_value(
@@ -220,8 +223,12 @@ def evaluate_channel_identification(
     worlds: Sequence[WorldState],
     channels: Sequence[ObservationChannel],
     current_channel_id: str,
+    *,
+    relation: str = "at_least",
 ) -> IdentificationResult:
     """Identify a claim through finite channels and price the next measurement."""
+    if relation not in CLAIM_RELATIONS:
+        raise ValueError(f"relation must be one of {CLAIM_RELATIONS}, got {relation!r}")
     if not worlds:
         raise ValueError("at least one world is required")
     index = _world_index(worlds)
@@ -237,18 +244,13 @@ def evaluate_channel_identification(
     protected = _permitted(index, identified)
     signal_identifications = tuple(
         SignalIdentification(
-            signal_id=signal,
-            possible_world_ids=support,
-            identified_interval=_interval([index[wid].value for wid in support]),
-            claim_status=_status(
-                _interval([index[wid].value for wid in support]),
-                threshold,
-                len(index),
-                len(support),
-            ),
-            protected_requirement_met=_permitted(index, support),
+            signal_id=sig,
+            possible_world_ids=sup,
+            identified_interval=(iv := _interval([index[w].value for w in sup])),
+            claim_status=_status(iv, threshold, len(index), len(sup), relation),
+            protected_requirement_met=_permitted(index, sup),
         )
-        for signal, support in sorted(current_support.items())
+        for sig, sup in sorted(current_support.items())
     )
     status = _aggregate([item.claim_status for item in signal_identifications])
     prior_expected = _best_payoff(index, prior)
@@ -276,6 +278,7 @@ def evaluate_channel_identification(
     return IdentificationResult(
         channel_id=current.id,
         claim=claim,
+        relation=relation,
         threshold=threshold,
         identified_world_ids=tuple(identified),
         identified_value_interval=interval,

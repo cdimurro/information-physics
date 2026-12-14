@@ -1,7 +1,7 @@
-"""Four open, clearly labelled illustrative worked cases.
+"""Six open, clearly labelled illustrative worked cases.
 
 These are teaching examples with round, invented numbers. They are not empirical
-measurements and carry no country, facility or source claim.
+measurements, live market quotes, or investment advice.
 """
 
 from __future__ import annotations
@@ -9,6 +9,8 @@ from __future__ import annotations
 from typing import Any, Callable, Dict, List
 
 from ._case_builder import build_case, channel, perfect
+from ._examples_assets import commodity_grade_pricing_case, facility_acquisition_diligence_case
+from ._examples_energy import data_center_cooling_telemetry_case
 from ._examples_materials import copper_circularity_case, open_science_option_case
 from .accounts import build_real_value_account
 from .exergy_bridge import from_exergy_ledger_record, from_exergy_match
@@ -17,7 +19,7 @@ from .identification import WorldState
 
 
 def wetland_preservation_case() -> Dict[str, Any]:
-    """Living-system preservation versus development with a watershed guardrail."""
+    """Protected-guardrail demonstration: watershed minimum flow vs. development."""
     worlds = [
         WorldState("intact", "hydrology intact", 130.0, 0.55, True),
         WorldState("degraded", "degraded but minimum flow kept", 45.0, 0.30, True),
@@ -168,16 +170,36 @@ def industrial_heat_pump_matching_case() -> Dict[str, Any]:
 
 
 WORKED_EXAMPLES: Dict[str, Callable[[], Dict[str, Any]]] = {
-    "copper_circularity": copper_circularity_case,
     "industrial_heat_pump_matching": industrial_heat_pump_matching_case,
-    "open_science_option": open_science_option_case,
+    "data_center_cooling_telemetry": data_center_cooling_telemetry_case,
+    "copper_circularity": copper_circularity_case,
+    "commodity_grade_pricing": commodity_grade_pricing_case,
+    "facility_acquisition_diligence": facility_acquisition_diligence_case,
     "wetland_preservation": wetland_preservation_case,
+    "open_science_option": open_science_option_case,
+}
+
+_EXAMPLE_DOMAINS: Dict[str, str] = {
+    "industrial_heat_pump_matching": "industrial_energy_telemetry",
+    "data_center_cooling_telemetry": "data_center_cooling_telemetry",
+    "copper_circularity": "material_feedstock_assay",
+    "commodity_grade_pricing": "physical_commodity_assay",
+    "facility_acquisition_diligence": "real_asset_diligence",
+    "wetland_preservation": "non_compensatory_guardrail",
+    "open_science_option": "research_measurement_option",
 }
 
 
 def list_worked_examples() -> List[Dict[str, str]]:
     """Stable catalogue of the worked examples."""
-    return [{"id": key, "title": factory()["title"]} for key, factory in WORKED_EXAMPLES.items()]
+    return [
+        {
+            "id": key,
+            "title": factory()["title"],
+            "domain": _EXAMPLE_DOMAINS[key],
+        }
+        for key, factory in WORKED_EXAMPLES.items()
+    ]
 
 
 def run_worked_example(name: str) -> Dict[str, Any]:

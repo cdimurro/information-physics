@@ -28,17 +28,17 @@ IDENTIFY_PAYLOAD = {
 }
 
 
-def test_examples_lists_four_cases(capsys):
+def test_examples_lists_seven_cases(capsys):
     assert main(["examples"]) == 0
     out = capsys.readouterr().out.strip().splitlines()
-    assert len(out) == 4
+    assert len(out) == 7
 
 
 def test_examples_json_is_canonical_and_complete(capsys):
     assert main(["examples", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert len(payload) == 4
-    assert {"id", "title"} <= set(payload[0])
+    assert len(payload) == 7
+    assert {"id", "title", "domain"} <= set(payload[0])
 
 
 def test_example_by_name_json(capsys):
@@ -167,7 +167,7 @@ def test_verify_case_detects_tampering(tmp_path, capsys):
     passport = json.loads(capsys.readouterr().out)["value_case"]
     passport["title"] = "changed"
     path = write(tmp_path, "passport.json", passport)
-    assert main(["verify-case", "--input", path, "--json"]) == 0
+    assert main(["verify-case", "--input", path, "--json"]) == 1
     assert json.loads(capsys.readouterr().out)["valid"] is False
 
 

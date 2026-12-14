@@ -24,20 +24,28 @@ def test_initialize_reports_protocol_and_server_info():
     result = handle_request("initialize", {})
     assert result["protocolVersion"] == MCP_PROTOCOL_VERSION
     assert result["serverInfo"]["name"] == "information-physics"
-    assert result["serverInfo"]["version"] == "0.1.0"
+    assert result["serverInfo"]["version"] == "0.2.0"
+    assert "Measurement Economics" in result["instructions"]
 
 
-def test_tools_list_exposes_all_six_tools():
+def test_tools_list_exposes_ten_curated_tools_with_annotations():
     tools = handle_request("tools/list", {})["tools"]
+    assert len(tools) == 10
     assert [tool["name"] for tool in tools] == [
+        "evaluate_decision_policy",
+        "allocate_decision_portfolio",
+        "price_measurement",
+        "rank_measurement_portfolio",
+        "evaluate_resource_bounded_identifiability",
         "evaluate_channel_identification",
         "compute_channel_projection",
         "build_real_value_account",
-        "value_of_exergy_information",
+        "export_value_case",
         "verify_value_case",
-        "list_worked_examples",
     ]
     assert tools == TOOLS
+    for tool in tools:
+        assert tool["annotations"]["readOnlyHint"] is True
 
 
 def test_ping_and_notification():
@@ -107,33 +115,6 @@ def test_tools_call_account():
     assert payload["dimensions"]["financial_cash_flow"] == 0.0
 
 
-def test_tools_call_exergy_voi():
-    params = {
-        "name": "value_of_exergy_information",
-        "arguments": {
-            "worlds_with_x_dest": [
-                {
-                    "id": "a",
-                    "description": "a",
-                    "value": 0.0,
-                    "probability": 0.5,
-                    "exergy_destroyed_mwh": 100.0,
-                },
-                {
-                    "id": "b",
-                    "description": "b",
-                    "value": 0.0,
-                    "probability": 0.5,
-                    "exergy_destroyed_mwh": 20.0,
-                },
-            ],
-            "current_channel": {"id": "blind", "matrix": {"a": {"s": 1.0}, "b": {"s": 1.0}}},
-        },
-    }
-    payload = json.loads(handle_request("tools/call", params)["content"][0]["text"])
-    assert payload["expected_exergy_destruction_mwh_ex"] == pytest.approx(60.0)
-
-
 def test_tools_call_verify_value_case():
     from information_physics.passport import export_value_case
 
@@ -141,12 +122,6 @@ def test_tools_call_verify_value_case():
     params = {"name": "verify_value_case", "arguments": {"passport": passport}}
     payload = json.loads(handle_request("tools/call", params)["content"][0]["text"])
     assert payload["valid"] is True
-
-
-def test_tools_call_list_examples():
-    params = {"name": "list_worked_examples", "arguments": {}}
-    payload = json.loads(handle_request("tools/call", params)["content"][0]["text"])
-    assert len(payload["examples"]) == 4
 
 
 def test_unknown_tool_raises_invalid_params():
@@ -235,3 +210,46 @@ def test_serve_stdio_never_answers_notifications():
         out,
     )
     assert out.getvalue() == ""
+
+
+def test_initialize_negotiates_supported_protocol_versions():
+    assert handle_request("initialize", {"protocolVersion": "2025-06-18"})["protocolVersion"] == (
+        "2025-06-18"
+    )
+    assert (
+        handle_request("initialize", {"protocolVersion": "1999-01-01"})["protocolVersion"]
+        == MCP_PROTOCOL_VERSION
+    )
+
+
+def test_passport_tools_expose_nested_input_schemas():
+    by_name = {tool["name"]: tool["inputSchema"] for tool in TOOLS}
+    export_acct = by_name["export_value_case"]["properties"]["accounts"]["items"]
+    assert "id" in export_acct["required"]
+    assert "notes" in export_acct["properties"]
+    verify_passport = by_name["verify_value_case"]["properties"]["passport"]
+    assert verify_passport["required"] == ["schema", "digest"]
+    assert "digest" in verify_passport["properties"]
+
+
+def test_cli_mcp_subcommand_invokes_mcp_server(monkeypatch):
+    from information_physics import cli
+
+    called = []
+    monkeypatch.setattr(cli, "mcp_main", lambda: called.append(True) or 0)
+    assert cli.main(["mcp"]) == 0
+    assert called == [True]
+
+
+def test_server_json_and_readme_mcp_registry_metadata():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    manifest = json.loads((root / "server.json").read_text(encoding="utf-8"))
+    assert len(manifest["description"]) <= 100
+    assert manifest["version"] == "0.2.0"
+    pkg = manifest["packages"][0]
+    assert pkg["runtimeHint"] == "uvx"
+    assert pkg["packageArguments"][0]["value"] == "mcp"
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    assert "<!-- mcp-name: io.github.cdimurro/information-physics -->" in readme

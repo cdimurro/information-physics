@@ -203,3 +203,68 @@ def channel_projection(
         full_kl_bits=full * NAT_TO_BIT,
         visible_kl_bits=visible * NAT_TO_BIT,
     )
+
+
+def blind_channel(
+    world_ids: Sequence[str],
+    *,
+    id: str = "blind",
+    description: str = "coarse disclosure that does not distinguish physical states",
+    cost: float = 0.0,
+    signal: str = "unresolved",
+) -> ObservationChannel:
+    """Build an uninformative F0 channel mapping every world to one signal."""
+    if not world_ids:
+        raise ChannelError("at least one world id is required")
+    return ObservationChannel(
+        id=id,
+        description=description,
+        cost=cost,
+        matrix={str(w): {signal: 1.0} for w in world_ids},
+    )
+
+
+def perfect_channel(
+    world_ids: Sequence[str],
+    *,
+    id: str = "perfect_observation",
+    description: str = "ideal noiseless measurement identifying every world",
+    cost: float = 0.0,
+) -> ObservationChannel:
+    """Build a noiseless identity channel over ``world_ids``."""
+    if not world_ids:
+        raise ChannelError("at least one world id is required")
+    return ObservationChannel(
+        id=id,
+        description=description,
+        cost=cost,
+        matrix={str(w): {str(w): 1.0} for w in world_ids},
+    )
+
+
+def binary_sensor_channel(
+    id: str,
+    positive_worlds: Sequence[str],
+    negative_worlds: Sequence[str],
+    *,
+    sensitivity: float,
+    specificity: float,
+    cost: float = 0.0,
+    description: str = "",
+    positive_signal: str = "positive",
+    negative_signal: str = "negative",
+) -> ObservationChannel:
+    """Build a binary inspection/assay channel from sensitivity and specificity."""
+    if not positive_worlds or not negative_worlds:
+        raise ChannelError("both positive_worlds and negative_worlds must be non-empty")
+    if set(positive_worlds) & set(negative_worlds):
+        raise ChannelError("positive_worlds and negative_worlds must be disjoint")
+    for label, rate in (("sensitivity", sensitivity), ("specificity", specificity)):
+        if not math.isfinite(rate) or rate < 0.0 or rate > 1.0:
+            raise ChannelError(f"{label} must be in [0, 1], got {rate!r}")
+    matrix: Dict[str, Dict[str, float]] = {}
+    for w in positive_worlds:
+        matrix[str(w)] = {positive_signal: sensitivity, negative_signal: 1.0 - sensitivity}
+    for w in negative_worlds:
+        matrix[str(w)] = {negative_signal: specificity, positive_signal: 1.0 - specificity}
+    return ObservationChannel(id=id, matrix=matrix, description=description, cost=cost)

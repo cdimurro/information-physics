@@ -1,0 +1,71 @@
+{
+  "claim": "acquisition clears positive net equity value under the 1.25x DSCR covenant",
+  "threshold": 0.0,
+  "relation": "at_least",
+  "current_channel_id": "seller_pro_forma",
+  "worlds": [
+    {
+      "id": "roof_sound_base_ins",
+      "description": "roof healthy, base insurance: DSCR 1.41x",
+      "value": 2400000.0,
+      "probability": 0.35,
+      "protected_requirement_met": true
+    },
+    {
+      "id": "roof_sound_flood_ins",
+      "description": "roof healthy, flood surcharge: DSCR 1.31x",
+      "value": 1600000.0,
+      "probability": 0.25,
+      "protected_requirement_met": true
+    },
+    {
+      "id": "roof_failed_base_ins",
+      "description": "hidden roof failure ($1.9M capex): DSCR 1.14x breach",
+      "value": -900000.0,
+      "probability": 0.25,
+      "protected_requirement_met": false
+    },
+    {
+      "id": "roof_failed_flood_ins",
+      "description": "roof failure + flood surcharge: DSCR 1.06x breach",
+      "value": -1500000.0,
+      "probability": 0.15,
+      "protected_requirement_met": false
+    }
+  ],
+  "channels": [
+    {
+      "id": "seller_pro_forma",
+      "description": "seller rent roll and summary memo only",
+      "cost": 0.0,
+      "matrix": {
+        "roof_sound_base_ins": {"pro_forma": 1.0},
+        "roof_sound_flood_ins": {"pro_forma": 1.0},
+        "roof_failed_base_ins": {"pro_forma": 1.0},
+        "roof_failed_flood_ins": {"pro_forma": 1.0}
+      }
+    },
+    {
+      "id": "binding_insurance_quote",
+      "description": "free insurance re-quote (blind to roof)",
+      "cost": 0.0,
+      "matrix": {
+        "roof_sound_base_ins": {"base": 1.0},
+        "roof_sound_flood_ins": {"flood": 1.0},
+        "roof_failed_base_ins": {"base": 1.0},
+        "roof_failed_flood_ins": {"flood": 1.0}
+      }
+    },
+    {
+      "id": "roof_core_survey",
+      "description": "$8,500 engineering roof core survey",
+      "cost": 8500.0,
+      "matrix": {
+        "roof_sound_base_ins": {"sound": 1.0},
+        "roof_sound_flood_ins": {"sound": 1.0},
+        "roof_failed_base_ins": {"failed": 1.0},
+        "roof_failed_flood_ins": {"failed": 1.0}
+      }
+    }
+  ]
+}

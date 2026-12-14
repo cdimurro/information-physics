@@ -2,19 +2,27 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.cdimurro/information-physics",
   "title": "Information Physics",
-  "description": "Observation channels, identifiability, Value of Information, and vector Real-Value Accounts.",
+  "description": "Physical-economic decision engine: act_now vs check_first playbooks, MCKP capital allocation & VoI.",
   "repository": {
     "url": "https://github.com/cdimurro/information-physics",
     "source": "github"
   },
   "websiteUrl": "https://exergyfactor.com",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "packages": [
     {
       "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
       "identifier": "information-physics",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "runtimeHint": "uvx",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "description": "Run the stdio JSON-RPC MCP server."
+        }
+      ],
       "transport": {
         "type": "stdio"
       }
