@@ -96,3 +96,5 @@ blends vector dimensions across affected parties into a single scalar.
 ## License
 
 MIT - see `LICENSE`.
+
+<!-- mcp-name: io.github.cdimurro/information-physics -->

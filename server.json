@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.cdimurro/information-physics",
+  "title": "Information Physics",
+  "description": "Observation channels, identifiability, Value of Information, and vector Real-Value Accounts.",
+  "repository": {
+    "url": "https://github.com/cdimurro/information-physics",
+    "source": "github"
+  },
+  "websiteUrl": "https://exergyfactor.com",
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "information-physics",
+      "version": "0.1.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
