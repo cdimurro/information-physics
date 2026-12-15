@@ -62,7 +62,10 @@ def normalize_prior(worlds: Sequence[WorldState]) -> Dict[str, float]:
     total = math.fsum(raw.values())
     if total <= 0.0:
         raise DecisionError("worlds must have positive total prior probability")
-    return {wid: p / total for wid, p in raw.items()}
+    prior = {wid: p / total for wid, p in raw.items()}
+    if any(p > 0.0 and prior[wid] == 0.0 for wid, p in raw.items()):
+        raise DecisionError("world probabilities underflow; supply representable prior weights")
+    return prior
 
 
 def option_block_reasons(
@@ -72,8 +75,16 @@ def option_block_reasons(
     case_guardrails: Mapping[str, Optional[bool]],
 ) -> List[str]:
     reasons: List[str] = []
+    # Only a no-change baseline may remain available under a failed intervention guardrail.
+    safe_fallback = (
+        opt.is_safe_fallback is True
+        and opt.upfront_cost_currency == 0.0
+        and not any(float(value) for value in opt.financial_payoff_by_world.values())
+        and not any(float(value) for value in opt.exergy_avoided_by_world.values())
+        and not opt.externalities_by_world
+    )
     for name, val in sorted(case_guardrails.items()):
-        if val is not True and not opt.is_safe_fallback:
+        if val is not True and not safe_fallback:
             state = "breached" if val is False else "unverified"
             reasons.append(f"case guardrail {state}: {name!r}")
     for name, val in sorted(opt.guardrails.items()):
@@ -81,14 +92,14 @@ def option_block_reasons(
             state = "breached" if val is False else "unverified"
             reasons.append(f"option guardrail {state}: {name!r}")
     for wid in support:
-        w_guards = opt.guardrails_by_world.get(wid)
-        if w_guards is not None:
-            for name, val in sorted(w_guards.items()):
-                if val is not True:
-                    state = "breached" if val is False else "unverified"
-                    reasons.append(f"world {wid!r} guardrail {state}: {name!r}")
-        elif not opt.is_safe_fallback and not world_index[wid].protected_requirement_met:
-            reasons.append(f"world {wid!r} violates protected requirement")
+        protected = world_index[wid].protected_requirement_met
+        if protected is not True and not safe_fallback:
+            state = "violates" if protected is False else "has unverified"
+            reasons.append(f"world {wid!r} {state} protected requirement")
+        for name, val in sorted(opt.guardrails_by_world.get(wid, {}).items()):
+            if val is not True:
+                state = "breached" if val is False else "unverified"
+                reasons.append(f"world {wid!r} guardrail {state}: {name!r}")
     return reasons
 
 
@@ -125,8 +136,14 @@ def best_admissible_on_posterior(
     world_index: Mapping[str, WorldState],
     case_guardrails: Mapping[str, Optional[bool]],
     sink_c: float,
+    *,
+    possible_worlds: Optional[Sequence[str]] = None,
 ) -> Tuple[Optional[DecisionOption], Optional[Dict[str, float]], List[Dict[str, Any]]]:
-    support = sorted(w for w, p in posterior.items() if p > _EPS)
+    support = (
+        sorted(w for w, p in posterior.items() if p > 0.0)
+        if possible_worlds is None
+        else possible_worlds
+    )
     best_opt: Optional[DecisionOption] = None
     best_metrics: Optional[Dict[str, float]] = None
     best_key: Optional[Tuple[float, float, float, str]] = None
@@ -166,16 +183,20 @@ def evaluate_channel_policy(
     all_admissible = True
 
     for sig, sig_p in sorted(sig_law.items()):
-        if sig_p <= _EPS:
+        support = [w for w in channel.possible_worlds([sig]) if prior.get(w, 0.0) > 0.0]
+        if not support:
             continue
-        support = channel.possible_worlds([sig])
-        raw_post = {w: prior[w] * channel.matrix[w][sig] for w in support if w in prior}
+        raw_post = {w: prior[w] * channel.matrix[w][sig] for w in support}
         mass = math.fsum(raw_post.values())
-        if mass <= _EPS:
-            continue
+        if mass == 0.0:
+            # Positive factors can underflow as a product; safety support still survives.
+            log_mass = {w: math.log(prior[w]) + math.log(channel.matrix[w][sig]) for w in support}
+            largest = max(log_mass.values())
+            raw_post = {w: math.exp(value - largest) for w, value in log_mass.items()}
+            mass = math.fsum(raw_post.values())
         post = {w: v / mass for w, v in raw_post.items()}
         opt, metrics, blocked = best_admissible_on_posterior(
-            options, post, world_index, case_guardrails, sink_c
+            options, post, world_index, case_guardrails, sink_c, possible_worlds=support
         )
         if opt is None or metrics is None:
             all_admissible = False

@@ -24,7 +24,7 @@ non-compensatory accounting.
    or `act_now`.
 5. **Exact MCP tool cap**: `information-physics-mcp` exposes **10 curated
    read-only tools** so the full 4-server Exergy Lab stack stays at **60 tools
-   exact** (`14 + 21 + 15 + 10 = 60`). Keep helper bridges and worked-example
+   exact** (`14 + 18 + 18 + 10 = 60`). Keep helper bridges and worked-example
    runners in the Python API and CLI rather than inflating the MCP tool list.
 
 ## Recommended Agent Workflow

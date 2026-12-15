@@ -2,6 +2,7 @@
 
 import pytest
 
+from information_physics import __version__
 from information_physics.canonical import canonical_sha256
 from information_physics.examples import run_worked_example
 from information_physics.passport import (
@@ -26,7 +27,7 @@ def simple_case(**kwargs):
 def test_export_carries_schema_version_and_digest():
     passport = simple_case()
     assert passport["schema"] == "information-physics/value-case/v1"
-    assert passport["generator_version"] == "0.2.1"
+    assert passport["generator_version"] == __version__
     assert len(passport["digest"]) == 64
 
 

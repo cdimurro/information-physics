@@ -26,7 +26,7 @@ class WorldState:
     description: str
     value: float
     probability: Optional[float] = None
-    protected_requirement_met: bool = True
+    protected_requirement_met: Optional[bool] = True
     exergy_destroyed_mwh: Optional[float] = None
 
     def __post_init__(self) -> None:

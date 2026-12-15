@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "information-physics"
-version = "0.2.1"
+version = "0.2.3rc2"
 description = "The Physical-Economic Decision Engine for Real-World Capital Allocation and AI Agents: decide act_now vs check_first contingency playbooks under uncertainty, allocate capital via Lean-verified exact MCKP, price F0 measurement blindness in MWh_ex/MJ/K/bits/$, and keep safety guardrails non-compensatory."
 readme = "README.md"
 license = "MIT"

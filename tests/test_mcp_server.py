@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from information_physics import __version__, starter_template
 from information_physics._mcp_fallback import (
     MCP_PROTOCOL_VERSION,
     JsonRpcError,
@@ -13,7 +14,7 @@ from information_physics._mcp_fallback import (
     serve_stdio,
     success_response,
 )
-from information_physics.mcp_server import TOOLS, handle_request
+from information_physics.mcp_server import TOOLS, McpSession, handle_request
 
 
 def rpc(method, params=None, request_id=1):
@@ -24,7 +25,7 @@ def test_initialize_reports_protocol_and_server_info():
     result = handle_request("initialize", {})
     assert result["protocolVersion"] == MCP_PROTOCOL_VERSION
     assert result["serverInfo"]["name"] == "information-physics"
-    assert result["serverInfo"]["version"] == "0.2.1"
+    assert result["serverInfo"]["version"] == __version__
     assert "Measurement Economics" in result["instructions"]
 
 
@@ -222,6 +223,37 @@ def test_initialize_negotiates_supported_protocol_versions():
     )
 
 
+@pytest.mark.parametrize("version", ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"])
+def test_stdio_negotiates_structured_results_without_changing_text(version):
+    lines = [
+        rpc("initialize", {"protocolVersion": version}, 0),
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        rpc("tools/list", {}, 1),
+        rpc(
+            "tools/call",
+            {"name": "evaluate_decision_policy", "arguments": starter_template("policy")},
+            2,
+        ),
+    ]
+    out = io.StringIO()
+    source = io.StringIO("".join(json.dumps(line) + "\n" for line in lines))
+    assert serve_stdio(McpSession(), source, out) == 0
+    initialized, catalog, response = [
+        json.loads(line)["result"] for line in out.getvalue().splitlines()
+    ]
+    assert initialized["protocolVersion"] == version
+    tools = catalog["tools"]
+    payload = json.loads(response["content"][0]["text"])
+    assert payload["verdict"] == "check_first"
+    if version in {"2025-06-18", "2025-11-25"}:
+        assert all(tool["outputSchema"]["type"] == "object" for tool in tools)
+        assert set(tools[0]["outputSchema"]["required"]) <= payload.keys()
+        assert response["structuredContent"] == payload
+    else:
+        assert all("outputSchema" not in tool for tool in tools)
+        assert "structuredContent" not in response
+
+
 def test_passport_tools_expose_nested_input_schemas():
     by_name = {tool["name"]: tool["inputSchema"] for tool in TOOLS}
     export_acct = by_name["export_value_case"]["properties"]["accounts"]["items"]
@@ -247,8 +279,9 @@ def test_server_json_and_readme_mcp_registry_metadata():
     root = Path(__file__).resolve().parents[1]
     manifest = json.loads((root / "server.json").read_text(encoding="utf-8"))
     assert len(manifest["description"]) <= 100
-    assert manifest["version"] == "0.2.1"
+    assert manifest["version"] == __version__
     pkg = manifest["packages"][0]
+    assert pkg["version"] == __version__
     assert pkg["runtimeHint"] == "uvx"
     assert pkg["packageArguments"][0]["value"] == "mcp"
     readme = (root / "README.md").read_text(encoding="utf-8")

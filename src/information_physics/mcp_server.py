@@ -14,11 +14,13 @@ from ._mcp_fallback import (
     serve_stdio,
 )
 from ._mcp_handlers import HANDLERS
+from ._mcp_outputs import OUTPUT_SCHEMAS
 from .accounts import ACCOUNT_TYPES, FIDELITY_TIERS, VALUE_DIMENSIONS
 from .schemas import TOOL_SCHEMAS
 
 SERVER_NAME = "information-physics"
-SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
+SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
+STRUCTURED_VERSIONS = {"2025-06-18", "2025-11-25"}
 READ_ONLY_ANNOTATIONS: Dict[str, bool] = {
     "readOnlyHint": True,
     "destructiveHint": False,
@@ -36,6 +38,9 @@ SERVER_INSTRUCTIONS = (
     "(2) `allocate_decision_portfolio` allocates a real capital budget and project cap across "
     "multiple competing decisions (mixing `act_now` tiers and `check_first` playbooks) via an "
     "exact Multiple-Choice Knapsack solver while quarantining guardrail-blocked projects. "
+    "Show the decision_record.display verbatim before any explanation. Preserve each "
+    "independent requirement across follow-ups; passing one or seeing a favorable inspection "
+    "cannot clear another. A missing decision record does not support an action recommendation. "
     "Supporting primitives (`price_measurement`, `rank_measurement_portfolio`, "
     "`evaluate_resource_bounded_identifiability`, `evaluate_channel_identification`, "
     "`compute_channel_projection`, `build_real_value_account`, `export_value_case`, "
@@ -58,13 +63,19 @@ TOOLS: List[Dict[str, Any]] = [
         "PRIMARY DECISION ENGINE: Given competing real-world actions, predicted outcomes across "
         "uncertain worlds (in currency and MWh_ex), named non-compensatory guardrails, and "
         "optional checks, return ACT_NOW, CHECK_FIRST (with exact signal-by-signal action "
-        "playbook), DO_NOT_ACT, or BLOCKED_BY_GUARDRAIL before committing capital.",
+        "playbook), DO_NOT_ACT, or BLOCKED_BY_GUARDRAIL before committing capital. "
+        "Set unresolved permit or safety approval to null in case_guardrails. "
+        "An imperfect inspection is not approval. "
+        "Do not invent probabilities, costs, or payoff estimates as facts; report "
+        "missing evidence and treat the result as screening, not clearance.",
     ),
     _tool_spec(
         "allocate_decision_portfolio",
         "PRIMARY CAPITAL ALLOCATOR: Allocate a real capital budget and optional max_projects cap "
         "across multiple competing multi-action and check-first decisions via exact MCKP while "
-        "quarantining guardrail-blocked projects.",
+        "quarantining guardrail-blocked projects. Include unresolved approvals in each "
+        "project's case_guardrails with null values. Inspection signals do not waive "
+        "those requirements. This is screening, not clearance.",
     ),
     _tool_spec(
         "price_measurement",
@@ -120,7 +131,7 @@ def _hint_for(tool_name: str) -> Dict[str, Any]:
     }
 
 
-def handle_request(method: str, params: Mapping[str, Any]) -> Any:
+def handle_request(method: str, params: Mapping[str, Any], *, structured: bool = False) -> Any:
     """Dispatch one MCP method, raising JSON-RPC errors with corrective hints on bad input."""
     if method == "initialize":
         requested = str(params.get("protocolVersion") or "")
@@ -134,6 +145,10 @@ def handle_request(method: str, params: Mapping[str, Any]) -> Any:
     if method in ("notifications/initialized", "ping"):
         return {}
     if method == "tools/list":
+        if structured:
+            return {
+                "tools": [{**tool, "outputSchema": OUTPUT_SCHEMAS[tool["name"]]} for tool in TOOLS]
+            }
         return {"tools": TOOLS}
     if method == "tools/call":
         name = str(params.get("name", ""))
@@ -142,7 +157,7 @@ def handle_request(method: str, params: Mapping[str, Any]) -> Any:
                 INVALID_PARAMS,
                 f"unknown tool {name!r}; available tools: {sorted(HANDLERS)}",
             )
-        arguments = params.get("arguments") or {}
+        arguments = params.get("arguments", {})
         if not isinstance(arguments, Mapping):
             raise JsonRpcError(INVALID_PARAMS, "arguments must be an object")
         try:
@@ -155,10 +170,15 @@ def handle_request(method: str, params: Mapping[str, Any]) -> Any:
             ) from exc
         except (TypeError, ValueError) as exc:
             raise JsonRpcError(INVALID_PARAMS, str(exc), data=_hint_for(name)) from exc
-        return {
-            "content": [{"type": "text", "text": json.dumps(payload, sort_keys=True, indent=2)}],
-            "isError": False,
-        }
+        record = payload.get("decision_record")
+        # Keep the legacy JSON text first; clients may decode that block directly.
+        encoded = json.dumps(payload, sort_keys=record is None, indent=2, allow_nan=False)
+        result = {"content": [{"type": "text", "text": encoded}], "isError": False}
+        if record is not None:
+            result["content"].append({"type": "text", "text": record["display"]})
+        if structured:
+            result["structuredContent"] = json.loads(encoded)
+        return result
     if method == "resources/list":
         return {"resources": []}
     if method == "prompts/list":
@@ -166,9 +186,22 @@ def handle_request(method: str, params: Mapping[str, Any]) -> Any:
     raise JsonRpcError(METHOD_NOT_FOUND, f"unknown method {method!r}")
 
 
+class McpSession:
+    """Keep negotiated result capabilities scoped to one stdio session."""
+
+    def __init__(self) -> None:
+        self._structured = False
+
+    def __call__(self, method: str, params: Mapping[str, Any]) -> Any:
+        result = handle_request(method, params, structured=self._structured)
+        if method == "initialize":
+            self._structured = result["protocolVersion"] in STRUCTURED_VERSIONS
+        return result
+
+
 def main() -> int:
     """Entry point for the ``information-physics-mcp`` console script."""
-    return serve_stdio(handle_request)
+    return serve_stdio(McpSession())
 
 
 if __name__ == "__main__":  # pragma: no cover

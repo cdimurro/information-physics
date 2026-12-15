@@ -9,8 +9,7 @@ def format_decision_policy(res: Mapping[str, Any]) -> List[str]:
     """Render a decision policy evaluation as plain-English terminal lines."""
     cur = str(res["currency"])
     lines = [
-        f"{res['title']} ({res['case_id']})",
-        f"VERDICT: {res['summary']}",
+        f"Analysis details for {res['case_id']!r}:",
         f"Expected net = {float(res['expected_net_currency']):+,.2f} {cur} | "
         f"expected capital = {float(res['expected_capital_currency']):,.2f} {cur} "
         f"(peak {float(res['peak_capital_currency']):,.2f} {cur}) | "
@@ -23,14 +22,14 @@ def format_decision_policy(res: Mapping[str, Any]) -> List[str]:
             prob = float(step["signal_probability"]) * 100.0
             lines.append(
                 f"  - If signal == {step['signal']!r} ({prob:.1f}%): "
-                f"execute {step['recommended_option_id']!r} "
+                f"screened option {step['recommended_option_id']!r} "
                 f"(net={float(step['expected_net_currency']):+,.2f} {cur}, "
                 f"avoided={float(step['expected_exergy_avoided_mwh_ex']):.4g} MWh_ex)"
             )
     bd = res["blind_decision"]
     pi = res["perfect_information"]
     lines.append(
-        f"Acting blind now: {bd['recommended_option_id'] or 'NONE'} "
+        f"Screened without new evidence: {bd['recommended_option_id']!r} "
         f"(net={float(bd['expected_net_currency']):+,.2f} {cur}, "
         f"downside={float(bd['downside_net_currency']):+,.2f} {cur}) | "
         f"EVPI = {float(pi['evpi_currency']):,.2f} {cur}"
@@ -38,8 +37,8 @@ def format_decision_policy(res: Mapping[str, Any]) -> List[str]:
     if res.get("disqualified_options"):
         lines.append("Disqualified right now (guardrail cannot be traded off for cash):")
         for d in res["disqualified_options"]:
-            lines.append(f"  [BLOCKED] {d['option_id']}: {'; '.join(d['reasons'])}")
-    return lines
+            lines.append(f"  [BLOCKED] {d['option_id']!r}: {'; '.join(d['reasons'])}")
+    return [res["decision_record"]["display"], "", *lines] if "decision_record" in res else lines
 
 
 def format_decision_portfolio(res: Mapping[str, Any]) -> List[str]:
@@ -57,12 +56,12 @@ def format_decision_portfolio(res: Mapping[str, Any]) -> List[str]:
         f"expected net = {float(tot['expected_net_currency']):+,.2f} {cur}, "
         f"avoided = {float(tot['expected_exergy_avoided_mwh_ex']):.4g} MWh_ex "
         f"({float(tot['expected_entropy_avoided_mj_per_k']):.4g} MJ/K)",
-        "Funded decisions:",
+        "Screened funding selections:",
     ]
     for i, item in enumerate(res.get("funded_decisions") or (), start=1):
         target = item["option_id"] if item["mode"] == "act_now" else f"check:{item['check_id']}"
         lines.append(
-            f"  {i}. {item['case_id']} [{item['mode']}] -> {target}: "
+            f"  {i}. {item['case_id']!r} [{item['mode']}] -> {target!r}: "
             f"capital={float(item['capital_allocated_currency']):,.2f} {cur}, "
             f"net={float(item['expected_net_currency']):+,.2f} {cur}, "
             f"avoided={float(item['expected_exergy_avoided_mwh_ex']):.4g} MWh_ex"
@@ -79,5 +78,5 @@ def format_decision_portfolio(res: Mapping[str, Any]) -> List[str]:
     if res.get("quarantined_guardrail_blocked"):
         lines.append("Quarantined (guardrail blocked):")
         for q in res["quarantined_guardrail_blocked"]:
-            lines.append(f"  [BLOCKED] {q['case_id']}: {q['title']}")
-    return lines
+            lines.append(f"  [BLOCKED] {q['case_id']!r}")
+    return [res["decision_record"]["display"], "", *lines] if "decision_record" in res else lines

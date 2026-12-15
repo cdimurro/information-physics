@@ -7,7 +7,7 @@ from typing import Any, Callable, Dict, List, Mapping, Sequence
 from ._complexity_io import evaluate_resource_bounded_identifiability_from_dict
 from ._decision_io import (
     allocate_decision_portfolio_from_dict,
-    evaluate_decision_policy_from_dict,
+    evaluate_decision_policy_response,
 )
 from ._portfolio import price_measurement_from_dict, rank_measurement_portfolio
 from .accounts import build_real_value_account
@@ -100,11 +100,11 @@ def _call_rbi(params: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 def _call_policy(params: Mapping[str, Any]) -> Dict[str, Any]:
-    return evaluate_decision_policy_from_dict(params).to_dict()
+    return evaluate_decision_policy_response(params)
 
 
 def _call_allocate(params: Mapping[str, Any]) -> Dict[str, Any]:
-    return allocate_decision_portfolio_from_dict(params)
+    return allocate_decision_portfolio_from_dict(params, include_decision_record=True)
 
 
 def _call_export_case(params: Mapping[str, Any]) -> Dict[str, Any]:

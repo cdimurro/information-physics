@@ -28,11 +28,18 @@ sensor/audit/study before buying it, or enforce hard safety/permit guardrails.
 1. **`financial_payoff_by_world` is GROSS payoff** before subtracting
    `upfront_cost_currency` (net = `gross - upfront_cost_currency`). Always
    include a `0`-cost `is_safe_fallback: true` option when doing nothing is allowed.
+   Mark a fallback only for a genuine no-change baseline (zero cost, zero
+   incremental payoff, no avoided exergy, no affected parties); it never waives
+   a guardrail and a paid project labelled as a fallback stays inadmissible.
 2. **Never blend dollars and physics**: Pass `exergy_avoided_by_world` in
    `MWh_ex` separately from `financial_payoff_by_world` in currency.
 3. **Encode safety, permit, and covenant limits as explicit `guardrails` or
    `guardrails_by_world`** (`true` = verified pass, `false` = breached,
    `null` = unverified). Never fold a safety risk into expected dollars.
+   Case, world and option checks are independent vetoes: a passing or empty
+   `guardrails_by_world` map never clears a failed world protection, and a check
+   distinguishes worlds rather than waiving a requirement. An approved
+   mitigation requires revised post-mitigation worlds with passing evidence.
 4. **Separate external affected parties**: Put emissions, grid stress, or
    community impacts in `externalities_by_world` so operator profit never
    cancels third-party impacts.

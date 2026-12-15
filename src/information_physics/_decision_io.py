@@ -7,7 +7,12 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 from ._decision_portfolio import allocate_decision_portfolio
 from .accounts import RealValueAccount, build_real_value_account
 from .channels import ObservationChannel, blind_channel
-from .decision_policy import DecisionOption, DecisionPolicyResult, evaluate_decision_policy
+from .decision_policy import (
+    DecisionError,
+    DecisionOption,
+    DecisionPolicyResult,
+    evaluate_decision_policy,
+)
 from .identification import WorldState
 from .measurement import sensor_channel
 
@@ -152,6 +157,13 @@ def _parse_channel(raw: Mapping[str, Any], worlds: Sequence[WorldState]) -> Obse
     )
 
 
+def _protected_requirement(world: Mapping[str, Any]) -> Optional[bool]:
+    value = world.get("protected_requirement_met", True)
+    if value is not None and not isinstance(value, bool):
+        raise DecisionError("protected_requirement_met must be boolean or null")
+    return value
+
+
 def evaluate_decision_policy_from_dict(payload: Mapping[str, Any]) -> DecisionPolicyResult:
     """Parse a JSON decision payload and evaluate the optimal decision policy."""
     worlds = [
@@ -160,7 +172,7 @@ def evaluate_decision_policy_from_dict(payload: Mapping[str, Any]) -> DecisionPo
             description=str(w.get("description", "")),
             value=float(w.get("value", 0.0)),
             probability=w.get("probability"),
-            protected_requirement_met=bool(w.get("protected_requirement_met", True)),
+            protected_requirement_met=_protected_requirement(w),
             exergy_destroyed_mwh=w.get("exergy_destroyed_mwh"),
         )
         for w in payload["worlds"]
@@ -182,7 +194,7 @@ def evaluate_decision_policy_from_dict(payload: Mapping[str, Any]) -> DecisionPo
             },
             affected_party=str(o.get("affected_party", "decision_maker")),
             externalities_by_world=o.get("externalities_by_world") or {},
-            is_safe_fallback=bool(o.get("is_safe_fallback", False)),
+            is_safe_fallback=o.get("is_safe_fallback") is True,
             description=str(o.get("description", "")),
         )
         for o in payload["options"]
@@ -206,12 +218,21 @@ def evaluate_decision_policy_from_dict(payload: Mapping[str, Any]) -> DecisionPo
     )
 
 
-def allocate_decision_portfolio_from_dict(payload: Mapping[str, Any]) -> Dict[str, Any]:
+def evaluate_decision_policy_response(payload: Mapping[str, Any]) -> Dict[str, Any]:
+    from ._decision_record import policy_record
+
+    result = evaluate_decision_policy_from_dict(payload).to_dict()
+    return {"decision_record": policy_record(result, payload.get("case_guardrails")), **result}
+
+
+def allocate_decision_portfolio_from_dict(
+    payload: Mapping[str, Any], *, include_decision_record: bool = False
+) -> Dict[str, Any]:
     """Parse a JSON portfolio of decision cases and allocate capital optimally."""
     projects = [evaluate_decision_policy_from_dict(item) for item in payload["projects"]]
     budget = payload.get("budget_currency")
     max_proj = payload.get("max_projects")
-    return allocate_decision_portfolio(
+    result = allocate_decision_portfolio(
         projects,
         budget_currency=None if budget is None else float(budget),
         max_projects=None if max_proj is None else int(max_proj),
@@ -219,3 +240,12 @@ def allocate_decision_portfolio_from_dict(payload: Mapping[str, Any]) -> Dict[st
         work_budget_units=int(payload.get("work_budget_units", 50_000)),
         optimizer=str(payload.get("optimizer", "exact_mckp")),
     )
+    if not include_decision_record:
+        return result
+    from ._decision_record import portfolio_record
+
+    cases = (
+        (project.case_id, item.get("case_guardrails"), project.disqualified_options)
+        for item, project in zip(payload["projects"], projects)
+    )
+    return {"decision_record": portfolio_record(result, cases), **result}

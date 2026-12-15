@@ -2,6 +2,14 @@
 
 All notable changes to `information-physics` are documented in this file.
 
+## [0.2.2]
+
+- Enforce case, world and option protections independently in immediate, contingent
+  and portfolio decisions. Positive-probability hazard worlds remain in safety
+  support, and the fallback exemption is limited to the no-change baseline.
+- Publish typed fields and structured results on MCP 2025-06-18 and newer supported
+  versions. Keep text results for older clients.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added

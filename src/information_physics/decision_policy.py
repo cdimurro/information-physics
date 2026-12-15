@@ -119,8 +119,9 @@ def evaluate_decision_policy(
     blind_cap = blind_opt.upfront_cost_currency if blind_opt is not None else 0.0
 
     opt_evals: List[Dict[str, Any]] = []
+    prior_support = sorted(w for w, p in prior.items() if p > 0.0)
     for opt in options:
-        reasons = option_block_reasons(opt, sorted(prior), world_index, c_guards)
+        reasons = option_block_reasons(opt, prior_support, world_index, c_guards)
         m = expected_option_metrics(opt, prior, sink_c)
         opt_evals.append(
             {

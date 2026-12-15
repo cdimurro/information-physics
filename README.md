@@ -129,7 +129,11 @@ options = [
         id="install_heat_pump",
         label="Install industrial high-temp heat pump",
         upfront_cost_currency=150_000.0,
-        financial_payoff_by_world={"steam_180C": 320_000.0, "steam_260C": 185_000.0, "steam_340C": 90_000.0},
+        financial_payoff_by_world={
+            "steam_180C": 320_000.0,
+            "steam_260C": 185_000.0,
+            "steam_340C": 90_000.0,
+        },
         exergy_avoided_by_world={"steam_180C": 310.0, "steam_260C": 160.0, "steam_340C": 40.0},
         guardrails_by_world={
             "steam_180C": {"compressor_discharge_limit": True},
@@ -141,7 +145,11 @@ options = [
         id="install_economizer",
         label="Install condensing flue economizer",
         upfront_cost_currency=65_000.0,
-        financial_payoff_by_world={"steam_180C": 95_000.0, "steam_260C": 140_000.0, "steam_340C": 135_000.0},
+        financial_payoff_by_world={
+            "steam_180C": 95_000.0,
+            "steam_260C": 140_000.0,
+            "steam_340C": 135_000.0,
+        },
         exergy_avoided_by_world={"steam_180C": 80.0, "steam_260C": 145.0, "steam_340C": 130.0},
         guardrails={"compressor_discharge_limit": True},
     ),
@@ -163,12 +171,20 @@ policy = evaluate_decision_policy(
     currency="USD",
 )
 
-print(policy.verdict)                # "check_first"
-print(policy.summary)                # plain-English verdict + net value + avoided MWh_ex
-print(policy.recommended_playbook)   # exact signal -> action mapping
+print(policy.verdict)  # "check_first"
+print(policy.summary)  # plain-English verdict + net value + avoided MWh_ex
+print(policy.recommended_playbook)  # exact signal -> action mapping
 ```
 
 Run `python examples/quickstart.py` for the full 4-step walkthrough (single decision policy, multi-project capital allocation, `F0` measurement pricing, and SHA-256 passport verification).
+
+Decision guardrails are independent vetoes. A failed or unknown world protection
+blocks interventions in every signal branch that can still contain the world,
+even if an option supplies an empty or passing check map. A check can distinguish
+worlds, not waive a requirement. An approved mitigation needs a revised,
+reviewed model of the post-mitigation worlds and explicit passing evidence for
+the applicable protections; the current input has no mitigation override.
+Use the safe-fallback flag only for a no-change baseline, not a project.
 
 ---
 

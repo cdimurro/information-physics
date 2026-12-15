@@ -50,11 +50,20 @@ exergy-lab
    `capital_basis="expected"|"worst_case_peak"`). The Lean-verified exact MCKP
    solver jointly chooses `act_now` tiers and `check_first` playbooks while
    quarantining guardrail-blocked projects.
-4. **Price pure `F0` measurement or compute bottlenecks when needed**: Use
+4. **Present the engine's screening result first.** Show `decision_record.display`
+   verbatim. The first MCP text block is still JSON; the second contains the
+   exact display text. Modern clients also get the record in `structuredContent`.
+   Preserve each independent requirement on follow-up. Do not turn a missing
+   record, a passing noise check, or a favorable inspection into relief clearance.
+   `information-physics policy --input case.json` and
+   `information-physics allocate --input projects.json` render the same record
+   without a model. The record evaluates the supplied inputs; it does not
+   verify evidence, discover omitted requirements, or authorize action.
+5. **Price pure `F0` measurement or compute bottlenecks when needed**: Use
    `price_measurement`, `rank_measurement_portfolio`, or
    `evaluate_resource_bounded_identifiability` to quantify `F0` blindness cost,
    allocate a telemetry-only budget, or verify minimum compute budget `B*`.
-5. **Seal the non-compensatory audit trail** (`export_value_case` /
+6. **Seal the non-compensatory audit trail** (`export_value_case` /
    `verify_value_case`): Emit per-party `RealValueAccount` records and a
    tamper-evident SHA-256 Value Case passport. Recommendations never grant
    autonomous spending or execution authority.

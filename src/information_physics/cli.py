@@ -34,7 +34,7 @@ from ._complexity_io import (
 from ._decision_format import format_decision_policy, format_decision_portfolio
 from ._decision_io import (
     allocate_decision_portfolio_from_dict,
-    evaluate_decision_policy_from_dict,
+    evaluate_decision_policy_response,
 )
 from ._portfolio import price_measurement_from_dict, rank_measurement_portfolio
 from .accounts import build_real_value_account
@@ -63,7 +63,7 @@ def cmd_examples(args: argparse.Namespace) -> int:
 
 
 def cmd_policy(args: argparse.Namespace) -> int:
-    result = evaluate_decision_policy_from_dict(load_json_object(args.input)).to_dict()
+    result = evaluate_decision_policy_response(load_json_object(args.input))
     return emit(result, args.json, format_decision_policy(result))
 
 
@@ -75,7 +75,7 @@ def cmd_allocate(args: argparse.Namespace) -> int:
         payload = {**payload, "max_projects": int(args.max_projects)}
     if args.capital_basis is not None:
         payload = {**payload, "capital_basis": str(args.capital_basis)}
-    result = allocate_decision_portfolio_from_dict(payload)
+    result = allocate_decision_portfolio_from_dict(payload, include_decision_record=True)
     return emit(result, args.json, format_decision_portfolio(result))
 
 

@@ -34,7 +34,8 @@ _DECISION_OPTION_SCHEMA: Dict[str, Any] = {
         "is_safe_fallback": {
             "type": "boolean",
             "default": False,
-            "description": "True for walk-away / status-quo options safe even in hazard worlds.",
+            "description": "True only for a no-change baseline with zero incremental cost and "
+            "payoff, no avoided exergy and no affected-party changes.",
         },
         "guardrails": {
             "type": "object",
@@ -42,6 +43,8 @@ _DECISION_OPTION_SCHEMA: Dict[str, Any] = {
         },
         "guardrails_by_world": {
             "type": "object",
+            "description": "Additional checks by option and world, never an override of a "
+            "world-level or case-level protection.",
             "additionalProperties": {
                 "type": "object",
                 "additionalProperties": {"type": ["boolean", "null"]},
@@ -67,6 +70,10 @@ _EVALUATE_POLICY_SCHEMA: Dict[str, Any] = {
         "verified_fidelity": {"type": "string", "enum": list(FIDELITY_TIERS), "default": "F2"},
         "case_guardrails": {
             "type": "object",
+            "description": "Named requirements that gate the case: true only with verified "
+            "passing evidence, false for a breach, null for unresolved or missing approval. "
+            "Include known unresolved requirements explicitly. A favorable inspection signal "
+            "or another passed requirement does not replace the required approval.",
             "additionalProperties": {"type": ["boolean", "null"]},
         },
         "worlds": {
@@ -79,14 +86,22 @@ _EVALUATE_POLICY_SCHEMA: Dict[str, Any] = {
                     "id": {"type": "string"},
                     "description": {"type": "string"},
                     "probability": {"type": ["number", "null"], "minimum": 0},
-                    "protected_requirement_met": {"type": "boolean", "default": True},
+                    "protected_requirement_met": {
+                        "type": ["boolean", "null"],
+                        "default": True,
+                        "description": "False or null vetoes interventions while this world "
+                        "is possible, independently of other checks. Do not encode an unresolved "
+                        "case-wide approval as an assumed pass in hypothetical worlds.",
+                    },
                 },
             },
         },
         "options": {"type": "array", "minItems": 1, "items": _DECISION_OPTION_SCHEMA},
         "checks": {
             "type": "array",
-            "description": "Optional sensors, assays, audits, or simulations to evaluate.",
+            "description": "Optional sensors, assays, audits, or simulations to evaluate. "
+            "Supply the actual cost and evidence-supported likelihoods. Signals do not grant "
+            "permits or change case guardrail status.",
             "items": _MEASUREMENT_CHANNEL_SCHEMA,
         },
         "current_channel": _MEASUREMENT_CHANNEL_SCHEMA,
