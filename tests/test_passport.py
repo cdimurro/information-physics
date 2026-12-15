@@ -26,7 +26,7 @@ def simple_case(**kwargs):
 def test_export_carries_schema_version_and_digest():
     passport = simple_case()
     assert passport["schema"] == "information-physics/value-case/v1"
-    assert passport["generator_version"] == "0.2.0"
+    assert passport["generator_version"] == "0.2.1"
     assert len(passport["digest"]) == 64
 
 

@@ -330,6 +330,6 @@ Install the full stack together via `pip install exergy-lab`.
 
 ## License
 
-MIT License. Copyright (c) 2026 Christopher DiMurro. See [`LICENSE`](LICENSE).
+MIT License. Copyright (c) 2026 Exergy Lab. See [`LICENSE`](LICENSE).
 
 <!-- mcp-name: io.github.cdimurro/information-physics -->

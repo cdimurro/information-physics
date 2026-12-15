@@ -170,7 +170,7 @@ def test_license_is_mit():
     assert re.search(r'^license\s*=\s*"MIT"', text, re.MULTILINE)
     license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
     assert license_text.startswith("MIT License")
-    assert "Christopher DiMurro" in license_text
+    assert "Exergy Lab" in license_text
     assert "Permission is hereby granted, free of charge" in license_text
 
 

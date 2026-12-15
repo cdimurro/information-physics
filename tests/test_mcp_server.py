@@ -24,7 +24,7 @@ def test_initialize_reports_protocol_and_server_info():
     result = handle_request("initialize", {})
     assert result["protocolVersion"] == MCP_PROTOCOL_VERSION
     assert result["serverInfo"]["name"] == "information-physics"
-    assert result["serverInfo"]["version"] == "0.2.0"
+    assert result["serverInfo"]["version"] == "0.2.1"
     assert "Measurement Economics" in result["instructions"]
 
 
@@ -247,7 +247,7 @@ def test_server_json_and_readme_mcp_registry_metadata():
     root = Path(__file__).resolve().parents[1]
     manifest = json.loads((root / "server.json").read_text(encoding="utf-8"))
     assert len(manifest["description"]) <= 100
-    assert manifest["version"] == "0.2.0"
+    assert manifest["version"] == "0.2.1"
     pkg = manifest["packages"][0]
     assert pkg["runtimeHint"] == "uvx"
     assert pkg["packageArguments"][0]["value"] == "mcp"
