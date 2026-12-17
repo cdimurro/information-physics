@@ -46,7 +46,12 @@ def test_tools_list_exposes_ten_curated_tools_with_annotations():
     ]
     assert tools == TOOLS
     for tool in tools:
-        assert tool["annotations"]["readOnlyHint"] is True
+        assert tool["annotations"] == {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        }
 
 
 def test_ping_and_notification():

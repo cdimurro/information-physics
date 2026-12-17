@@ -5,6 +5,8 @@
 [![Python](https://img.shields.io/pypi/pyversions/information-physics.svg)](https://pypi.org/project/information-physics/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.cdimurro%2Finformation--physics-blue)](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.cdimurro%2Finformation-physics)
+[![M8ven Score](https://m8ven.ai/badge/mcp/cdimurro/information-physics)](https://m8ven.ai/mcp/cdimurro/information-physics?s=readme)
+[![Glama MCP](https://glama.ai/mcp/servers/cdimurro/information-physics/badge)](https://glama.ai/mcp/servers/cdimurro/information-physics)
 
 **The Physical-Economic Decision Engine for Real-World Capital Allocation & AI Agents.**
 
