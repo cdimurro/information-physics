@@ -10,6 +10,7 @@ from ._decision_io import (
     evaluate_decision_policy_response,
 )
 from ._portfolio import price_measurement_from_dict, rank_measurement_portfolio
+from ._sensitivity import compute_measurement_break_even
 from .accounts import build_real_value_account
 from .channels import ObservationChannel, channel_projection
 from .identification import WorldState, evaluate_channel_identification
@@ -79,7 +80,9 @@ def _call_account(params: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 def _call_price_measurement(params: Mapping[str, Any]) -> Dict[str, Any]:
-    return price_measurement_from_dict(params).to_dict()
+    res = price_measurement_from_dict(params).to_dict()
+    res["break_even_sensitivity"] = compute_measurement_break_even(res)
+    return res
 
 
 def _call_rank_portfolio(params: Mapping[str, Any]) -> Dict[str, Any]:

@@ -5,6 +5,9 @@ from __future__ import annotations
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from ._decision_portfolio import allocate_decision_portfolio
+from ._phased_portfolio import allocate_phased_decision_portfolio
+from ._priors import resolve_worlds_payload
+from ._sensitivity import compute_decision_break_even
 from .accounts import RealValueAccount, build_real_value_account
 from .channels import ObservationChannel, blind_channel
 from .decision_policy import (
@@ -164,30 +167,38 @@ def _protected_requirement(world: Mapping[str, Any]) -> Optional[bool]:
     return value
 
 
+def _world_map(
+    opt: Mapping[str, Any], key: str, slope_k: str, int_k: str, worlds: Sequence[WorldState]
+) -> Dict[str, float]:
+    if opt.get(key):
+        return {str(k): float(v) for k, v in dict(opt[key]).items()}
+    if opt.get(slope_k) is not None:
+        slope, icpt = float(opt[slope_k]), float(opt.get(int_k, 0.0))
+        return {w.id: icpt + slope * w.value for w in worlds}
+    return {}
+
+
 def evaluate_decision_policy_from_dict(payload: Mapping[str, Any]) -> DecisionPolicyResult:
     """Parse a JSON decision payload and evaluate the optimal decision policy."""
-    worlds = [
-        WorldState(
-            id=str(w["id"]),
-            description=str(w.get("description", "")),
-            value=float(w.get("value", 0.0)),
-            probability=w.get("probability"),
-            protected_requirement_met=_protected_requirement(w),
-            exergy_destroyed_mwh=w.get("exergy_destroyed_mwh"),
-        )
-        for w in payload["worlds"]
-    ]
+    try:
+        worlds = resolve_worlds_payload(payload)
+    except ValueError as exc:
+        raise DecisionError(str(exc)) from exc
     options = [
         DecisionOption(
             id=str(o["id"]),
             label=str(o.get("label", o["id"])),
             upfront_cost_currency=float(o.get("upfront_cost_currency", 0.0)),
-            financial_payoff_by_world={
-                str(k): float(v) for k, v in dict(o.get("financial_payoff_by_world") or {}).items()
-            },
-            exergy_avoided_by_world={
-                str(k): float(v) for k, v in dict(o.get("exergy_avoided_by_world") or {}).items()
-            },
+            financial_payoff_by_world=_world_map(
+                o, "financial_payoff_by_world", "payoff_slope", "payoff_intercept", worlds
+            ),
+            exergy_avoided_by_world=_world_map(
+                o,
+                "exergy_avoided_by_world",
+                "exergy_avoided_slope",
+                "exergy_avoided_intercept",
+                worlds,
+            ),
             guardrails=dict(o.get("guardrails") or {}),
             guardrails_by_world={
                 str(w): dict(g) for w, g in dict(o.get("guardrails_by_world") or {}).items()
@@ -222,7 +233,11 @@ def evaluate_decision_policy_response(payload: Mapping[str, Any]) -> Dict[str, A
     from ._decision_record import policy_record
 
     result = evaluate_decision_policy_from_dict(payload).to_dict()
-    return {"decision_record": policy_record(result, payload.get("case_guardrails")), **result}
+    return {
+        "decision_record": policy_record(result, payload.get("case_guardrails")),
+        **result,
+        "break_even_sensitivity": compute_decision_break_even(result),
+    }
 
 
 def allocate_decision_portfolio_from_dict(
@@ -230,16 +245,27 @@ def allocate_decision_portfolio_from_dict(
 ) -> Dict[str, Any]:
     """Parse a JSON portfolio of decision cases and allocate capital optimally."""
     projects = [evaluate_decision_policy_from_dict(item) for item in payload["projects"]]
-    budget = payload.get("budget_currency")
-    max_proj = payload.get("max_projects")
-    result = allocate_decision_portfolio(
-        projects,
-        budget_currency=None if budget is None else float(budget),
-        max_projects=None if max_proj is None else int(max_proj),
-        capital_basis=str(payload.get("capital_basis", "expected")),
-        work_budget_units=int(payload.get("work_budget_units", 50_000)),
-        optimizer=str(payload.get("optimizer", "exact_mckp")),
-    )
+    periods = payload.get("periods")
+    if periods:
+        result = allocate_phased_decision_portfolio(
+            projects,
+            periods,
+            capital_basis=str(payload.get("capital_basis", "expected")),
+            work_budget_units=int(payload.get("work_budget_units", 50_000)),
+            optimizer=str(payload.get("optimizer", "exact_mckp")),
+            discount_rate=float(payload.get("discount_rate", 0.0)),
+        )
+    else:
+        budget = payload.get("budget_currency")
+        max_proj = payload.get("max_projects")
+        result = allocate_decision_portfolio(
+            projects,
+            budget_currency=None if budget is None else float(budget),
+            max_projects=None if max_proj is None else int(max_proj),
+            capital_basis=str(payload.get("capital_basis", "expected")),
+            work_budget_units=int(payload.get("work_budget_units", 50_000)),
+            optimizer=str(payload.get("optimizer", "exact_mckp")),
+        )
     if not include_decision_record:
         return result
     from ._decision_record import portfolio_record

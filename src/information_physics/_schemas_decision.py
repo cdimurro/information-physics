@@ -59,7 +59,7 @@ _DECISION_OPTION_SCHEMA: Dict[str, Any] = {
 
 _EVALUATE_POLICY_SCHEMA: Dict[str, Any] = {
     "type": "object",
-    "required": ["worlds", "options"],
+    "required": ["options"],
     "properties": {
         "case_id": {"type": "string", "default": "decision-case"},
         "title": {"type": "string", "default": "Real-value decision evaluation"},
@@ -105,6 +105,10 @@ _EVALUATE_POLICY_SCHEMA: Dict[str, Any] = {
             "items": _MEASUREMENT_CHANNEL_SCHEMA,
         },
         "current_channel": _MEASUREMENT_CHANNEL_SCHEMA,
+        "continuous_prior": {
+            "type": "object",
+            "description": "Optional continuous prior auto-discretized into quantile worlds.",
+        },
     },
 }
 
@@ -126,6 +130,12 @@ DECISION_TOOL_SCHEMAS: Dict[str, Dict[str, Any]] = {
                 "type": "string",
                 "enum": ["exact_mckp", "greedy_top1"],
                 "default": "exact_mckp",
+            },
+            "discount_rate": {"type": "number", "minimum": 0, "default": 0.0},
+            "periods": {
+                "type": "array",
+                "description": "Optional sequential capex budget periods for phased MCKP.",
+                "items": {"type": "object"},
             },
             "projects": {"type": "array", "minItems": 1, "items": _EVALUATE_POLICY_SCHEMA},
         },

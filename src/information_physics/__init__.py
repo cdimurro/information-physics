@@ -14,7 +14,10 @@ from ._decision_io import (
     evaluate_decision_policy_from_dict,
 )
 from ._decision_portfolio import allocate_decision_portfolio
+from ._phased_portfolio import allocate_phased_decision_portfolio
 from ._portfolio import price_measurement_from_dict, rank_measurement_portfolio
+from ._priors import discretize_continuous_prior, worlds_from_continuous_prior_spec
+from ._sensitivity import compute_decision_break_even, compute_measurement_break_even
 from ._version import __version__
 from .accounts import (
     ACCOUNT_TYPES,
@@ -128,6 +131,11 @@ __all__ = [
     "DecisionPolicyResult",
     "allocate_decision_portfolio",
     "allocate_decision_portfolio_from_dict",
+    "allocate_phased_decision_portfolio",
+    "compute_decision_break_even",
+    "compute_measurement_break_even",
+    "discretize_continuous_prior",
+    "worlds_from_continuous_prior_spec",
     "evaluate_decision_policy",
     "evaluate_decision_policy_from_dict",
     "ComplexityError",

@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from ._portfolio_opt import KnapsackOption, option_from_measurement_item
 from ._portfolio_voc import solve_measurement_mckp
+from ._priors import resolve_worlds_payload
 from .accounts import RealValueAccount, account_portfolio_summary, build_real_value_account
 from .channels import ObservationChannel, blind_channel
 from .identification import WorldState
@@ -102,18 +103,8 @@ def _parse_channel_item(
 
 
 def price_measurement_from_dict(payload: Mapping[str, Any]) -> MeasurementEconomics:
-    """Parse a JSON payload (supporting shorthand ``accuracy`` sensors) and evaluate it."""
-    worlds = [
-        WorldState(
-            id=str(w["id"]),
-            description=str(w.get("description", "")),
-            value=float(w.get("value", 0.0)),
-            probability=w.get("probability"),
-            protected_requirement_met=bool(w.get("protected_requirement_met", True)),
-            exergy_destroyed_mwh=w.get("exergy_destroyed_mwh"),
-        )
-        for w in payload["worlds"]
-    ]
+    """Parse a JSON payload (supporting shorthand accuracy sensors and continuous priors)."""
+    worlds = resolve_worlds_payload(payload)
     current_raw = payload.get("current_channel")
     current = (
         _parse_channel_item(current_raw, worlds)

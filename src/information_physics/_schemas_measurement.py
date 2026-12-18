@@ -59,11 +59,15 @@ _MEASUREMENT_CHANNEL_SCHEMA: Dict[str, Any] = {
 
 _PRICE_MEASUREMENT_SCHEMA: Dict[str, Any] = {
     "type": "object",
-    "required": ["worlds", "candidate_measurements", "exergy_price_per_mwh_ex"],
+    "required": ["candidate_measurements", "exergy_price_per_mwh_ex"],
     "properties": {
         "case_id": {"type": "string", "default": "measurement-case"},
         "title": {"type": "string", "default": "Physical measurement evaluation"},
         "worlds": {"type": "array", "minItems": 1, "items": _MEASUREMENT_WORLD_SCHEMA},
+        "continuous_prior": {
+            "type": "object",
+            "description": "Optional continuous prior discretized into quantile worlds.",
+        },
         "current_channel": _MEASUREMENT_CHANNEL_SCHEMA,
         "candidate_measurements": {
             "type": "array",
