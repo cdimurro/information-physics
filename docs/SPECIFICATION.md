@@ -1,4 +1,4 @@
-# Specification: information-physics v0.2.0
+# Specification: information-physics v0.4.1
 
 **Information Physics.** A zero-dependency, pure-Python engine for **The Physics
 of Measurement Economics** and **Non-Compensatory Physical-Economic Accounting**
@@ -86,7 +86,12 @@ priced, quantified-unpriced, protected, and `F0`-unresolved fields (`shadow_pric
   while keeping `F0` / `temperature_basis="not_stated"` rows explicitly unidentified.
 - `export_value_case` / `verify_value_case` mint and verify canonical SHA-256 passports.
 - `render_value_case_report(payload, fmt="markdown"|"html")` renders zero-dependency memos.
-- CLI (`information-physics`): `measure`, `budget`, `examples`, `identify`, `project`,
-  `account`, `exergy-voi`, `bridge`, `report`, `verify-case`, `schema`, `doctor`.
-- MCP (`information-physics-mcp`): 13 read-only tools with full JSON Schemas and
-  `readOnlyHint` annotations over stdio JSON-RPC.
+- CLI (`information-physics`): `policy`, `allocate`, `measure`, `budget`, `rbi`,
+  `examples`, `identify`, `project`, `account`, `exergy-voi`, `bridge`, `report`,
+  `verify-case`, `schema`, `doctor`.
+- MCP (`information-physics-mcp`): 10 curated read-only tools (`evaluate_decision_policy`,
+  `allocate_decision_portfolio`, `price_measurement`, `rank_measurement_portfolio`,
+  `evaluate_resource_bounded_identifiability`, `evaluate_channel_identification`,
+  `compute_channel_projection`, `build_real_value_account`, `export_value_case`,
+  `verify_value_case`) with full JSON Schemas, structured results (MCP 2025-06-18+),
+  and `readOnlyHint` annotations over stdio JSON-RPC.

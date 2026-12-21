@@ -22,7 +22,7 @@ from information_physics.mcp_server import TOOLS, handle_request
 
 
 def test_version_and_exact_10_mcp_tools() -> None:
-    assert ip.__version__ == "0.3.0"
+    assert ip.__version__ == "0.4.1"
     assert len(TOOLS) == 10
 
 

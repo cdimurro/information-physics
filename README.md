@@ -8,9 +8,9 @@
 [![M8ven Score](https://m8ven.ai/badge/mcp/cdimurro/information-physics)](https://m8ven.ai/mcp/cdimurro/information-physics?s=readme)
 [![Glama MCP](https://glama.ai/mcp/servers/cdimurro/information-physics/badge)](https://glama.ai/mcp/servers/cdimurro/information-physics)
 
-**The Physical-Economic Decision Engine for Real-World Capital Allocation & AI Agents.**
+**Value physical-economic outcomes under partial information, price missing data (`F0`), and keep safety, environmental, and health limits separate from dollars.**
 
-*Close the loop from thermodynamic physics to real-world capital decisions. Given uncertain physical states, competing interventions, pre-commitment tests/sensors/audits, and hard safety or permit guardrails, decide whether to **act now**, **check first** (with an exact signal-by-signal contingency playbook), **wait**, or **block** — and allocate a constrained capital budget across projects with Lean-verified exact optimization.*
+*Layer 5 of the open-source [Exergy Lab](https://github.com/cdimurro/exergy-lab) stack. Built for scientists, engineers, and coding agents working with incomplete observations: quantify what missing data costs in `MWh_ex`, `MJ/K`, bits, and currency; compare options and pre-commitment checks before spending capital; and seal non-compensatory multi-party accounts into SHA-256 Value Case passports.*
 
 [Quickstart](#quickstart-in-60-seconds) ·
 [Capital Allocation](#2-allocate-a-real-capital-budget-across-projects-exact-mckp) ·

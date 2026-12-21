@@ -2,6 +2,24 @@
 
 All notable changes to `information-physics` are documented in this file.
 
+## [0.4.1]
+
+- Synchronized release with the Exergy Lab `0.4.1` stabilization train.
+- Fixed stale tool count and version metadata in `docs/SPECIFICATION.md` (10 curated
+  read-only MCP tools, exact CLI command inventory) and backfilled `0.3.0` release notes.
+- Clarified README and skill guidance in plain engineering and scientific language
+  across thermodynamics, materials, economics, environmental impacts, and human health
+  while keeping all 10 MCP tool contracts and schemas 100% backward-compatible.
+
+## [0.3.0]
+
+- Added zero-dependency continuous-prior auto-discretization (`normal`, `lognormal`,
+  `triangular`, `uniform`) into finite `WorldState` lists (`_priors.py`).
+- Added multi-period phased capital allocation over exact MCKP (`_phased_portfolio.py`)
+  with discount factors and optional budget rollover while preserving guardrail quarantine.
+- Added closed-form break-even sensitivity analysis (`_sensitivity.py`) for decision
+  policies and measurement economics.
+
 ## [0.2.2]
 
 - Enforce case, world and option protections independently in immediate, contingent
