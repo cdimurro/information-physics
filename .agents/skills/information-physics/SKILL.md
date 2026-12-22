@@ -1,50 +1,48 @@
 ---
 name: information-physics
-description: Run closed-loop physical-economic capital decisions (act_now vs check_first contingency playbooks), exact MCKP capital allocation, F0 measurement blindness pricing, Resource-Bounded Identifiability (RBI), and non-compensatory SHA-256 Value Case passports via the information-physics MCP server, CLI, or Python API.
+description: Decide whether to commit capital, check something first, or hold, with the information-physics MCP tools, CLI, or Python API. Use for go/no-go calls under uncertainty with safety, permit, or covenant limits; pricing an audit, sensor, or study before buying it; splitting a budget across projects; testing credit or value claims against what is actually captured; and sealing or verifying a decision record.
 ---
 
-# Information Physics Agent Skill
+# Information Physics
 
-Use this skill whenever a user or engineering workflow needs to commit capital,
-choose between competing interventions under physical uncertainty, price a
-sensor/audit/study before buying it, or enforce hard safety/permit guardrails.
+## Pick the tool
 
-## Tool Selection (10 Read-Only MCP Tools)
+| Question | MCP tool | CLI command |
+| :--- | :--- | :--- |
+| Commit now, check first, or hold? | `evaluate_case` | `evaluate` |
+| What does current evidence hide? Is a claim identified? Is this compute budget enough? | `audit_evidence` | `audit` |
+| How should a budget split across several cases? | `allocate_portfolio` | `allocate` |
+| Does attributed value exceed what is captured? Are claims overissued? | `audit_capture_gap` | `gap` |
+| Seal or check a decision record | `seal_passport`, `verify_passport` | `seal`, `verify` |
 
-| User Question | Tool to Call |
-| :--- | :--- |
-| "Should we execute Option A, Option B, do nothing, or run a test/sensor first?" | `evaluate_decision_policy` |
-| "How should we split a `$X` capital budget across these N projects (mixing act-now and check-first)?" | `allocate_decision_portfolio` |
-| "What is missing `F0` physical data costing us in `MWh_ex`, `MJ/K`, and `$`, and which sensor pays back first?" | `price_measurement` |
-| "How should we allocate a `$X` telemetry/sensor budget across multiple blind streams?" | `rank_measurement_portfolio` |
-| "Can we trust a solver/model claim within our authorized compute budget `B`?" | `evaluate_resource_bounded_identifiability` |
-| "Does our current disclosure identify whether a claim exceeds a threshold?" | `evaluate_channel_identification` |
-| "How many bits/nats of physical distinguishability does a coarse report lose (DPI)?" | `compute_channel_projection` |
-| "Record a standalone non-compensatory account with named guardrails" | `build_real_value_account` |
-| "Seal or verify a tamper-evident SHA-256 Value Case passport" | `export_value_case` / `verify_value_case` |
+`information-physics schema <tool>` prints a tool's input schema and a starter template.
 
-## Critical Input Rules (Avoid Common Mistakes)
+## Build the input
 
-1. **`financial_payoff_by_world` is GROSS payoff** before subtracting
-   `upfront_cost_currency` (net = `gross - upfront_cost_currency`). Always
-   include a `0`-cost `is_safe_fallback: true` option when doing nothing is allowed.
-   Mark a fallback only for a genuine no-change baseline (zero cost, zero
-   incremental payoff, no avoided exergy, no affected parties); it never waives
-   a guardrail and a paid project labelled as a fallback stays inadmissible.
-2. **Never blend dollars and physics**: Pass `exergy_avoided_by_world` in
-   `MWh_ex` separately from `financial_payoff_by_world` in currency.
-3. **Encode safety, permit, and covenant limits as explicit `guardrails` or
-   `guardrails_by_world`** (`true` = verified pass, `false` = breached,
-   `null` = unverified). Never fold a safety risk into expected dollars.
-   Case, world and option checks are independent vetoes: a passing or empty
-   `guardrails_by_world` map never clears a failed world protection, and a check
-   distinguishes worlds rather than waiving a requirement. An approved
-   mitigation requires revised post-mitigation worlds with passing evidence.
-4. **Separate external affected parties**: Put emissions, grid stress, or
-   community impacts in `externalities_by_world` so operator profit never
-   cancels third-party impacts.
-5. **Present the verdict clearly**: Lead with `verdict` (`act_now`,
-   `check_first`, `do_not_act`, or `blocked_by_guardrail`), list the exact
-   signal-by-signal `recommended_playbook` when `check_first`, name every
-   disqualified option and its breached guardrail, and clarify that the output
-   is decision support, not spending authority.
+- **Money:** `capture.amount` is the gross payoff in that world and `capital` is the upfront cost. The engine subtracts capital itself. When doing nothing is allowed, include one `is_baseline: true` action with zero capital and no outcomes.
+- **Parties:** name the `decision_party`. Only its `change` capture counts toward the money objective. Put effects on others in their own value vectors, and physical effects in `real` with native units.
+- **Limits:** record every safety, permit, and covenant requirement as `"pass"`, `"breach"`, or `"unverified"` in `case_limits`, action `limits` or `limits_by_world`, or a value vector's `limits`. `"unverified"` always blocks. A limit is never a term in expected money.
+- **Per-world limits:** give every world a status for each limit. A world that omits one counts as `"unverified"`, unless the action or case declares that limit `"pass"`.
+- **Capture gap:** state `fidelity` and `period` on every figure and claim; unstated fidelity is `F0`, which blocks the comparison. Set `exclusivity_verified: true` on both gap sides only once you have checked it.
+- **Probabilities:** give one for every world, or none for equal weights. Ask the user for any probability, price, or clearance you do not have.
+- **Checks:** `candidate_channels` are what could be observed before committing. A check settles a case limit only when its `resolves_case_limits` names a limit that is `"unverified"`.
+- **Two checks:** each channel is judged alone. When a decision needs two together, such as a survey and a permit ruling, model them as one channel.
+- **Field names:** unrecognized fields are rejected, and the error lists the allowed names.
+
+## Follow up
+
+- A world signal goes in `observations`: `{"channel_id": ..., "signal": ...}`.
+- A limit result goes in `limit_verifications`: `{"limit": ..., "status": "pass" | "breach", "evidence": ...}`.
+- A playbook label that joins both, such as `audit_clear+permit_pass`, splits the same way: the world signal into `observations`, the limit result into `limit_verifications`.
+
+## Present the result
+
+1. Show `decision_record.display` verbatim, before any explanation.
+2. State the verdict:
+   - `commit_now`: take `recommended_action_id`.
+   - `upgrade_channel`: run `recommended_channel_id` first, then follow `recommendation.signal_playbook`.
+   - `do_not_commit`: stay with the baseline.
+   - `blocked_by_limit`: no action passes the limits.
+   - `indeterminate_interval`: the input ranges overlap; name what would narrow them.
+3. Name each excluded action and the limit that excluded it.
+4. Say this is screening from the declared inputs, not clearance or spending authority.

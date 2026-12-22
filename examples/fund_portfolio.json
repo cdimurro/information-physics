@@ -1,0 +1,219 @@
+{
+  "budget_currency": 100000.0,
+  "capital_basis": "expected",
+  "cases": [
+    {
+      "actions": [
+        {
+          "capital": 0.0,
+          "id": "skip",
+          "is_baseline": true,
+          "outcomes_by_world": {
+            "base": []
+          }
+        },
+        {
+          "capital": 60000.0,
+          "id": "fund_project",
+          "outcomes_by_world": {
+            "base": [
+              {
+                "capture": {
+                  "amount": 129000.0,
+                  "currency": "USD",
+                  "mechanism": "net_proceeds"
+                },
+                "kind": "change",
+                "party": "fund",
+                "real": [
+                  {
+                    "amount": 600.0,
+                    "direction": "higher_is_better",
+                    "fidelity": "F2",
+                    "metric": "reliability_hours_gained",
+                    "unit": "hours"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "case_limits": {
+        "permit": "pass"
+      },
+      "currency": "USD",
+      "decision_party": "fund",
+      "horizon": "1y",
+      "id": "proj-a",
+      "title": "High-ratio single project",
+      "worlds": [
+        {
+          "fidelity": "F2",
+          "id": "base",
+          "probability": 1.0
+        }
+      ]
+    },
+    {
+      "actions": [
+        {
+          "capital": 0.0,
+          "id": "skip",
+          "is_baseline": true,
+          "outcomes_by_world": {
+            "base": []
+          }
+        },
+        {
+          "capital": 50000.0,
+          "id": "fund_project",
+          "outcomes_by_world": {
+            "base": [
+              {
+                "capture": {
+                  "amount": 105000.0,
+                  "currency": "USD",
+                  "mechanism": "net_proceeds"
+                },
+                "kind": "change",
+                "party": "fund",
+                "real": [
+                  {
+                    "amount": 500.0,
+                    "direction": "higher_is_better",
+                    "fidelity": "F2",
+                    "metric": "reliability_hours_gained",
+                    "unit": "hours"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "case_limits": {
+        "permit": "pass"
+      },
+      "currency": "USD",
+      "decision_party": "fund",
+      "horizon": "1y",
+      "id": "proj-b",
+      "title": "Balanced infrastructure B",
+      "worlds": [
+        {
+          "fidelity": "F2",
+          "id": "base",
+          "probability": 1.0
+        }
+      ]
+    },
+    {
+      "actions": [
+        {
+          "capital": 0.0,
+          "id": "skip",
+          "is_baseline": true,
+          "outcomes_by_world": {
+            "base": []
+          }
+        },
+        {
+          "capital": 50000.0,
+          "id": "fund_project",
+          "outcomes_by_world": {
+            "base": [
+              {
+                "capture": {
+                  "amount": 105000.0,
+                  "currency": "USD",
+                  "mechanism": "net_proceeds"
+                },
+                "kind": "change",
+                "party": "fund",
+                "real": [
+                  {
+                    "amount": 500.0,
+                    "direction": "higher_is_better",
+                    "fidelity": "F2",
+                    "metric": "reliability_hours_gained",
+                    "unit": "hours"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "case_limits": {
+        "permit": "pass"
+      },
+      "currency": "USD",
+      "decision_party": "fund",
+      "horizon": "1y",
+      "id": "proj-c",
+      "title": "Balanced infrastructure C",
+      "worlds": [
+        {
+          "fidelity": "F2",
+          "id": "base",
+          "probability": 1.0
+        }
+      ]
+    },
+    {
+      "actions": [
+        {
+          "capital": 0.0,
+          "id": "skip",
+          "is_baseline": true,
+          "outcomes_by_world": {
+            "base": []
+          }
+        },
+        {
+          "capital": 30000.0,
+          "id": "fund_project",
+          "outcomes_by_world": {
+            "base": [
+              {
+                "capture": {
+                  "amount": 180000.0,
+                  "currency": "USD",
+                  "mechanism": "net_proceeds"
+                },
+                "kind": "change",
+                "party": "fund",
+                "real": [
+                  {
+                    "amount": 300.0,
+                    "direction": "higher_is_better",
+                    "fidelity": "F2",
+                    "metric": "reliability_hours_gained",
+                    "unit": "hours"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "case_limits": {
+        "permit": "unverified"
+      },
+      "currency": "USD",
+      "decision_party": "fund",
+      "horizon": "1y",
+      "id": "proj-d-blocked",
+      "title": "Unpermitted expansion (quarantined)",
+      "worlds": [
+        {
+          "fidelity": "F2",
+          "id": "base",
+          "probability": 1.0
+        }
+      ]
+    }
+  ],
+  "max_projects": 2
+}

@@ -1,190 +1,130 @@
-"""Zero-dependency executive report renderer (Markdown and self-contained HTML).
-
-Turns a Value Case passport or worked-example output into an investment-memo
-decision record while keeping vector dimensions, guardrails, and explicit
-non-claims visible.
-"""
+"""Markdown and HTML Decision Brief renderers for Information Physics v1.1 outputs."""
 
 from __future__ import annotations
 
-from typing import Any, List, Mapping, Sequence
+from typing import Any, List, Mapping
 
-from ._report_html import _fmt, _nonzero_dims, render_html_report
-
-REPORT_FORMATS = ("markdown", "html")
+from ._report_html import render_html_brief
 
 
-def _extract_passport(payload: Mapping[str, Any]) -> Mapping[str, Any]:
-    if isinstance(payload.get("value_case"), Mapping):
-        return payload["value_case"]
-    return payload
+def _fmt_amt(amt: Any) -> str:
+    if isinstance(amt, Mapping) and "low" in amt and "high" in amt:
+        return f"[{amt['low']}, {amt['high']}]"
+    return str(amt)
 
 
-def _markdown_report(payload: Mapping[str, Any]) -> str:
-    passport = _extract_passport(payload)
-    title = str(passport.get("title") or payload.get("title") or "Information Physics Value Case")
-    case_id = str(passport.get("case_id") or payload.get("id") or "unspecified")
-    narrative = payload.get("narrative")
-    ident = passport.get("identification") or payload.get("identification")
-    voi = passport.get("exergy_value_of_information") or payload.get("exergy_value_of_information")
-    meas = payload.get("measurement_economics") or (
-        payload if "blindness_cost" in payload else None
+def render_markdown_brief(
+    payload: Mapping[str, Any], *, title: str = "Information Physics Brief"
+) -> str:
+    """Render a concise Markdown Decision Brief for any v1.1 tool output or passport."""
+    doc = (
+        payload.get("result")
+        if payload.get("schema") == "information-physics/passport/v2"
+        else payload
     )
-    accounts: Sequence[Mapping[str, Any]] = (
-        passport.get("accounts") or payload.get("accounts") or ()
+    if not isinstance(doc, Mapping):
+        doc = payload
+    heading = str(doc.get("title") or doc.get("case_id") or title)
+    lines: List[str] = [f"# {heading}", ""]
+
+    if "digest" in payload:
+        lines.append(f"- **Passport Digest (SHA-256):** `{payload['digest']}`")
+        lines.append("")
+
+    rec = doc.get("decision_record")
+    if isinstance(rec, Mapping) and rec.get("display"):
+        lines.extend(
+            ["## Decision Record (Verbatim)", "", "```text", str(rec["display"]), "```", ""]
+        )
+
+    if "verdict" in doc:
+        rblock = doc.get("recommendation", {})
+        lines.extend(
+            [
+                "## Commitment Summary",
+                f"- **Verdict:** `{doc['verdict']}` (`{doc.get('interval_status')}`)",
+                f"- **Action:** `{doc.get('recommended_action_id')}`",
+                f"- **Channel Upgrade:** `{doc.get('recommended_channel_id')}`",
+                f"- **Expected Net ({doc.get('currency', '')}):** "
+                f"`[{rblock.get('expected_net_low')}, {rblock.get('expected_net_high')}]`",
+                f"- **Capital (Expected / Peak):** "
+                f"`{rblock.get('expected_capital')}` / `{rblock.get('peak_capital')}`",
+                "",
+            ]
+        )
+        playbook = rblock.get("signal_playbook", ())
+        if playbook:
+            lines.append("### Signal Playbook")
+            for step in playbook:
+                lines.append(
+                    f"- Signal `{step['signal']}` (p={step['probability']}): "
+                    f"action `{step.get('action_id', step.get('status'))}`"
+                )
+            lines.append("")
+
+    if "funded_commitments" in doc:
+        lines.append("## Funded Portfolio Commitments")
+        for item in doc["funded_commitments"]:
+            lines.append(
+                f"- `{item['case_id']}`: `{item['mode']}` -> `{item['target_id']}` "
+                f"(capital={item['capital_used_currency']}, net={item['expected_net_currency']})"
+            )
+        if doc.get("quarantined_blocked_by_limit"):
+            lines.append("")
+            lines.append("### Quarantined (Blocked by Limit)")
+            for q in doc["quarantined_blocked_by_limit"]:
+                lines.append(f"- `{q['case_id']}`")
+        lines.append("")
+
+    if "capture_gap" in doc or "attribution_closure" in doc:
+        lines.append("## Capture Gap & Attribution Closure")
+        cg = doc.get("capture_gap")
+        if isinstance(cg, Mapping):
+            lines.append(
+                f"- **Capture Gap:** `{cg['status']}` "
+                f"(gap={_fmt_amt(cg.get('gap_interval'))} {cg.get('unit') or ''})"
+            )
+            for b in cg.get("gap_blockers", ()):
+                lines.append(f"  - Blocker: {b}")
+        ac = doc.get("attribution_closure")
+        if isinstance(ac, Mapping):
+            lines.append(
+                f"- **Attribution Closure:** `{ac['status']}` "
+                f"(claims={_fmt_amt(ac.get('claims_sum_interval'))}, "
+                f"consequence={_fmt_amt(ac.get('consequence_interval'))} {ac.get('unit') or ''})"
+            )
+        lines.append("")
+
+    tl = doc.get("two_ledger_accounts") or doc.get("two_ledger_totals")
+    if isinstance(tl, Mapping) and tl.get("by_party"):
+        lines.append("## Two-Ledger Real-Value Accounts")
+        for acct in tl["by_party"]:
+            lines.append(f"### Party: `{acct['party']}`")
+            for c in acct.get("financial_capture", ()):
+                lines.append(
+                    f"- Financial ({c['kind']}, {c['mechanism']}): "
+                    f"{_fmt_amt(c['amount'])} {c['currency']}"
+                )
+            for r in acct.get("real_consequences", ()):
+                lines.append(
+                    f"- Real ({r['kind']}, {r['metric']}, {r['fidelity']}): "
+                    f"{_fmt_amt(r['amount'])} {r['unit']}"
+                )
+        lines.append("")
+
+    lines.append(
+        "_Screening arithmetic only. Does not certify source truth, safety clearance, "
+        "legal entitlement, or spending authority._"
     )
-    nonclaims: Sequence[str] = passport.get("scope_and_nonclaims") or ()
-
-    lines: List[str] = [f"# {title}", "", f"**Case ID:** `{case_id}`"]
-    if passport.get("digest"):
-        lines.append(f"**Passport SHA-256:** `{passport['digest']}`")
-    if narrative:
-        lines.extend(["", f"> {narrative}"])
-
-    if isinstance(ident, Mapping):
-        interval = ident.get("identified_value_interval", [])
-        ranked = ident.get("ranked_measurements") or []
-        top = ranked[0] if ranked else None
-        rel = ident.get("relation", "at_least")
-        thr = _fmt(ident.get("threshold", 0))
-        iv_txt = f"`[{_fmt(interval[0])}, {_fmt(interval[1])}]`" if len(interval) == 2 else "n/a"
-        evpi_s = _fmt(ident.get("evpi", 0))
-        evsi_s = _fmt(ident.get("evsi", 0))
-        lines.extend(
-            [
-                "",
-                "## Identification & Decision Verdict",
-                "",
-                f"- **Claim:** {ident.get('claim', '')} (`{rel}` {thr})",
-                f"- **Current channel:** `{ident.get('channel_id', '')}`",
-                f"- **Claim status:** `{ident.get('claim_status', '')}`",
-                f"- **Identified value interval:** {iv_txt}",
-                f"- **Protected guardrail met:** {_fmt(ident.get('protected_requirement_met'))}",
-                f"- **Go permitted:** {_fmt(ident.get('go_permitted'))}",
-                f"- **Prior expected value:** {_fmt(ident.get('prior_expected_value', 0))}",
-                f"- **EVPI:** {evpi_s} | **Current EVSI:** {evsi_s}",
-            ]
-        )
-        if top:
-            lines.append(
-                f"- **Recommended next measurement:** `{top['channel_id']}` "
-                f"(net VoI = {_fmt(top['net_value_of_information'])}, "
-                f"gain over current = +{_fmt(top['net_gain_over_current_channel'])})"
-            )
-        if ranked:
-            lines.extend(
-                [
-                    "",
-                    "### Ranked Candidate Measurements",
-                    "",
-                    "| Rank | Channel | EVSI | Cost | Net VoI | Gain vs. Current |",
-                    "| :---: | :--- | ---: | ---: | ---: | ---: |",
-                ]
-            )
-            for idx, item in enumerate(ranked, start=1):
-                lines.append(
-                    f"| {idx} | `{item['channel_id']}` | {_fmt(item['evsi'])} | "
-                    f"{_fmt(item['cost'])} | {_fmt(item['net_value_of_information'])} | "
-                    f"{_fmt(item['net_gain_over_current_channel'])} |"
-                )
-
-    if isinstance(voi, Mapping):
-        base_x = _fmt(voi.get("expected_exergy_destruction_mwh_ex", 0))
-        evpi_x = _fmt(voi.get("evpi_mwh_ex", 0))
-        evsi_x = _fmt(voi.get("evsi_mwh_ex", 0))
-        ent_x = _fmt(voi.get("evsi_mj_per_k_avoided", 0))
-        sink = voi.get("sink_c", 20.0)
-        lines.extend(
-            [
-                "",
-                "## Thermodynamic Value of Information",
-                "",
-                f"- **Baseline exergy destruction:** {base_x} MWh_ex (at T0 = {sink} C)",
-                f"- **EVPI:** {evpi_x} MWh_ex | **Current EVSI:** {evsi_x} MWh_ex ({ent_x} MJ/K)",
-            ]
-        )
-        ranked_ch = voi.get("ranked_channels") or []
-        if ranked_ch:
-            lines.extend(
-                [
-                    "",
-                    "| Rank | Sensor | EVSI (MWh_ex) | Cost | Net VoI | Entropy (MJ/K) |",
-                    "| :---: | :--- | ---: | ---: | ---: | ---: |",
-                ]
-            )
-            for idx, item in enumerate(ranked_ch, start=1):
-                evsi_c = _fmt(item["evsi_mwh_ex"])
-                cost_c = _fmt(item["cost_mwh_ex"])
-                net_c = _fmt(item["net_value_of_information_mwh_ex"])
-                ent_c = _fmt(item["evsi_mj_per_k_avoided"])
-                lines.append(
-                    f"| {idx} | `{item['channel_id']}` | {evsi_c} | {cost_c} | {net_c} | {ent_c} |"
-                )
-
-    if isinstance(meas, Mapping):
-        bc = meas.get("blindness_cost") or {}
-        cur = meas.get("currency", "USD")
-        lines.extend(
-            [
-                "",
-                "## Measurement Economics (Cost of Blindness & Sensor ROI)",
-                "",
-                f"- **Blindness cost:** {_fmt(bc.get('mwh_ex', 0))} MWh_ex | "
-                f"{_fmt(bc.get('mj_per_k', 0))} MJ/K | "
-                f"{float(bc.get('amount', 0.0)):,.2f} {cur} "
-                f"(hidden info = {_fmt(bc.get('hidden_information_bits', 0))} bits)",
-                "",
-                (
-                    f"| Rank | Measurement | Action | Cost ({cur}) | Net VoI ({cur}) "
-                    "| Avoided MWh_ex | ROI | Payback |"
-                ),
-                "| :---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: |",
-            ]
-        )
-        for idx, item in enumerate(meas.get("ranked_measurements") or (), start=1):
-            roi_s = (
-                f"{item['roi_multiple']:.2f}x" if item.get("roi_multiple") is not None else "n/a"
-            )
-            pay_s = (
-                f"{item['payback_periods']:.2f}"
-                if item.get("payback_periods") is not None
-                else "n/a"
-            )
-            lines.append(
-                f"| {idx} | `{item['channel_id']}` | `{item['recommended_action']}` | "
-                f"{float(item['measurement_cost_currency']):,.2f} | "
-                f"{float(item['net_voi_currency']):+,.2f} | "
-                f"{_fmt(item['incremental_evsi_mwh_ex'])} | {roi_s} | {pay_s} |"
-            )
-
-    if accounts:
-        lines.extend(
-            [
-                "",
-                "## Vector Real-Value Accounts",
-                "",
-                "| Account | Party | Tier | Admissible | Non-Zero Dimensions | Notes / Blocks |",
-                "| :--- | :--- | :---: | :---: | :--- | :--- |",
-            ]
-        )
-        for acc in accounts:
-            reasons = list(acc.get("inadmissibility_reasons") or []) + list(acc.get("notes") or [])
-            lines.append(
-                f"| {acc.get('label', acc.get('id', ''))} | `{acc.get('affected_party', '')}` | "
-                f"`{acc.get('fidelity_tier', '')}` | {_fmt(acc.get('admissible'))} | "
-                f"{_nonzero_dims(acc)} | {'; '.join(reasons) if reasons else '-'} |"
-            )
-
-    if nonclaims:
-        lines.extend(["", "## Scope and Non-Claims", ""])
-        for item in nonclaims:
-            lines.append(f"- {item}")
-
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines)
 
 
-def render_value_case_report(payload: Mapping[str, Any], fmt: str = "markdown") -> str:
-    """Render a Value Case passport or worked-example dict to Markdown or HTML."""
-    if fmt not in REPORT_FORMATS:
-        raise ValueError(f"format must be one of {REPORT_FORMATS}, got {fmt!r}")
-    return _markdown_report(payload) if fmt == "markdown" else render_html_report(payload)
+def render_brief(
+    payload: Mapping[str, Any], *, fmt: str = "markdown", title: str = "Information Physics Brief"
+) -> str:
+    """Render a Decision Brief in 'markdown' or 'html'."""
+    if fmt == "html":
+        return render_html_brief(payload, title=title)
+    if fmt in ("markdown", "md"):
+        return render_markdown_brief(payload, title=title)
+    raise ValueError(f"unsupported report format {fmt!r}; expected 'markdown' or 'html'")

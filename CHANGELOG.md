@@ -2,6 +2,33 @@
 
 All notable changes to `information-physics` are documented in this file.
 
+## [1.1.0]
+
+Clean v1.1 schema overhaul aligning Information Physics around its standalone thesis (**Evidence Auditing, Two-Ledger Real-Value Accounting, Capture-Gap Integrity, and Capital-Commitment Decisions**) while serving as Layer 5 of the Exergy Lab stack.
+
+### Breaking Changes (Clean Break, No Legacy Shims)
+- Unified four domain-agnostic core primitives (`World`, `Channel`, `ValueVector`, `Case`) with open native units; removed energy-specific fields from core primitives and isolated all thermodynamic helpers in `exergy_bridge.py` / `_exergy_math.py`.
+- Curated MCP surface reduced from 10 tools to **6 read-only tools** (`audit_evidence`, `evaluate_case`, `allocate_portfolio`, `audit_capture_gap`, `seal_passport`, `verify_passport`), keeping the 4-server Exergy Lab stack at **58 total tools <= 60**. See `docs/SPECIFICATION.md` for the full `v0.4.1 -> v1.1.0` migration table.
+- World prior probabilities follow an explicit all-or-nothing rule (mixed supplied and omitted probabilities raise `ValidationError`).
+- Partition channels require explicit named signal labels (`{"mode": "partition", "groups": {...}}`); list-of-lists partitions are removed.
+- Unrecognized field names raise `ValidationError` instead of being dropped, so an old name such as `guardrails` cannot silently remove a limit.
+- A field with the wrong JSON type, such as a list where an object is expected, raises `ValidationError` instead of crashing or being ignored.
+- A possible world that omits a per-world limit counts as `unverified`, not `pass`, unless the action or case declares that limit `pass`.
+- `audit_capture_gap` treats unstated fidelity as `F0`, requires `exclusivity_verified: true` on both gap sides, rejects non-boolean `exclusivity_verified`, and requires a period on the consequence and every claim.
+- Passport callers can add `scope_and_nonclaims` entries but can no longer remove or replace the standard ones.
+- `audit_evidence` and its budget ladder no longer subtract a currency cost from an EVSI in claim units. `net_gain_over_current` is replaced by `evsi_gain_over_current`, and `net_voc` / `active_net_voc` are removed.
+- Every starter template from `schema <tool> --template` now runs unchanged.
+- Bridge adapters no longer invent figures. `from_exergy_ledger_record` requires energy, price, capital, and sensor cost, and now reads `energy_mwh` from ledger records. `from_imperative_result` requires its economics and exergy figures and leaves a missing permit `unverified`. `from_exergy_match` treats unstated fidelity as `F0`.
+
+### Added
+- **Unified Bayesian Commitment Gate (`evaluate_case`)**: Supports `observations` (with `EvidenceContradictionError` on zero-likelihood observations), `limit_verifications`, per-limit `max_breach_probability` (default `0.0`, non-zero tolerances and computed posteriors printed verbatim in `decision_record.display`), opt-in `resolves_case_limits` (settles only a declared, `"unverified"` limit), exact interval dominance (`indeterminate_interval` when bounds overlap), exact `channel_cost_ceilings`, `minimax_regret`, and both single-limit and joint `value_if_passed`.
+- **Evidence Auditing (`audit_evidence`)**: Reports both `completely_hidden_pairs` (`TV == 0`) and `insufficiently_separated_pairs`, DPI visible/hidden bits, claim identification, and Resource-Bounded Identifiability (`B*` + `monotone_evsi_verified`).
+- **Capture Gap & Attribution Closure (`audit_capture_gap`)**: Clean-room MIT implementation of conservative interval Capture Gap with explicit comparability `gap_blockers` and conservative Attribution Closure (`within_consequence`, `possible_overissuance`, `overissued`).
+- **Self-Reproducing v2 Passports (`seal_passport`, `verify_passport`)**: Stores `(kind, input, result, parent_passport_digest)`, rejects forged results on seal, verifies `digest_valid`, `reproduced`, and `parent_chain_valid`, survives JSON round trips through clients such as JavaScript, and retains legacy v1 read verification.
+- **Exact MCKP Portfolio Allocator (`allocate_portfolio`)**: Enforces scalar `decision_party` captures, quarantines limit-blocked cases, supports `max_projects`, `expected` vs `worst_case_peak` capital, and multi-period `periods` discounting financial NPV only (never discounting physical `real` totals).
+- An optional `assumptions` list on cases, printed in `decision_record.display`.
+- **CLI `update --passport`** workflow for chained Bayesian updates and 4 flagship examples (`underwriting`, `capture-gap`, `fund-portfolio`, `exergy-retrofit`).
+
 ## [0.4.1]
 
 - Synchronized release with the Exergy Lab `0.4.1` stabilization train.

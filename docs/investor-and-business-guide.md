@@ -1,79 +1,70 @@
-# Operator, Engineer & Investor Guide to Measurement Economics
+# Operator, Engineer, and Investor Guide
 
-This guide explains how industrial operators, energy engineers, data-center teams,
-and capital allocators use `information-physics` to price data blindness (`F0`),
-rank sensors and audits under a real dollar budget, and report results in a
-credible non-compensatory accounting system.
+Use this when you have to commit money before you know everything: a retrofit, a
+loan, an acquisition, or a sensor budget.
 
-## 1. The Core Problem: `F0` Blindness Costs Real Energy and Real Money
+## The problem
 
-Most industrial plants, buildings, data centers, and commodity supply chains
-operate on coarse aggregates (`F0` disclosures): monthly electricity/gas bills,
-equipment nameplate ratings, or bulk tonnage manifests. When physical state
-(steam header temperature, cooling-loop return temperature, feedstock grade) is
-unobserved:
+Bills, nameplate ratings, and summary reports often leave out the fact that
+decides the outcome, such as a temperature, a roof condition, or a permit. You
+can guess, or you can pay to find out. This tool tells you which is worth it.
 
-- Thermodynamic optimizers (including Exergy Lab Layers 1–4) cannot identify the
-  right retrofit without guessing.
-- Operators either stay blind and pay for ongoing exergy destruction (`MWh_ex`)
-  every year, or overspend on expensive audits that cost more than the waste
-  they prevent.
+## Before you buy a survey, sensor, or study
 
-`price_measurement` solves this in one deterministic call.
-
-## 2. Step-by-Step Workflow
-
-### Step A: Quantify the Cost of Blindness & Rank Sensors (`measure`)
-
-Generate a starter JSON payload and inspect it:
+Describe the decision as a case: the possible situations, what you could do, what
+each choice pays in each situation, the limits that must hold, and the checks you
+could run first. Then:
 
 ```bash
-information-physics schema measure --template > steam.json
-information-physics measure --input steam.json
+information-physics schema evaluate_case   # input schema and a starter template
+information-physics evaluate case.json
 ```
 
-You get four concrete numbers CFOs and plant engineers actually act on:
-1. **Cost of Blindness (`F0`)**: avoidable `MWh_ex`, entropy `MJ/K`, hidden `bits`, and real `$` lost by staying blind.
-2. **Net Dollar Value of Information (`$`)**: `gross_savings_currency - measurement_cost_currency`.
-3. **ROI Multiple & Payback Period**: e.g., `4.14x` ROI, `0.24` annual (~3 months).
-4. **Break-Even Exergy Price (`$/MWh_ex`)**: the minimum energy/exergy price above which the sensor still pays for itself.
+You get:
 
-### Step B: Allocate a Fixed Instrumentation Budget (`budget`)
+1. **A verdict:** commit now, check first, or hold.
+2. **A plan for each result** of the recommended check.
+3. **The most each check is worth paying for** (`channel_cost_ceilings` in the
+   JSON output, with `--json`).
+4. **What clearing an open limit would be worth** (`value_if_passed`).
 
-When you have multiple blind streams across a plant or portfolio and a fixed
-dollar budget (say `$12,000`):
+Safety, permit, and covenant limits are never traded against money. An action
+that breaches one, or whose status is unverified, is excluded however much it
+would earn.
+
+## Splitting a budget
 
 ```bash
-information-physics budget --input examples/plant_measurement_budget.json --budget 12000
+information-physics allocate portfolio.json
 ```
 
-`rank_measurement_portfolio` ranks admissible measurements by capital efficiency
-(`net_voi_currency / cost`), selects the optimal bundle inside your budget,
-defers lower-efficiency items, and **quarantines any asset with a breached or
-unverified safety/compliance guardrail** so financial ROI can never buy past a
-physical limit.
+Give it your cases, a `budget_currency`, and optionally `max_projects`. It picks
+the combination with the highest expected net value, including check-first plans,
+and sets aside every case a limit blocks. With multiple `periods`, it fills one
+period at a time, so the result is not guaranteed to be the best across periods.
 
-### Step C: Report in Non-Compensatory Physical-Economic Accounts
+## Checking claims
 
-Every `price_measurement` run emits paired `RealValueAccount` records:
-- **Status Quo (`F0`)**: explicitly marked `INADMISSIBLE` because physical state
-  is unobserved (never treated as zero risk or zero waste).
-- **Measured (`F2`)**: keeps `financial_cash_flow` (`USD`),
-  `exergy_destruction_avoided_mwh_ex` (`MWh_ex`), `entropy_avoided_mj_per_k`
-  (`MJ/K`), and named `guardrails` strictly separated. No shadow prices are
-  invented for unpriced physical effects, and no dollar gain can offset a
-  breached guardrail.
+`information-physics gap claims.json` compares the value attributed to a project
+with the value actually captured, and adds up the claims made on one physical
+result to show whether they exceed it. It blocks the comparison when units,
+periods, price basis, or exclusivity do not line up.
 
-### Step D: Share an Auditable Decision Memo (`report` + `verify-case`)
+## Sharing the result
 
 ```bash
-information-physics examples data_center_cooling_telemetry --json > case.json
-information-physics report --input case.json --format html --output memo.html
+information-physics seal --kind evaluate_case case.json --out case.passport.json
+information-physics report case.passport.json --format html --out memo.html
 ```
 
-## 3. What This Tool Does Not Do
+A colleague can run `information-physics verify case.passport.json` to confirm
+that the result follows from the inputs.
 
-- It does not certify that your prior probabilities or energy prices are true.
-- It does not replace certified engineering, safety interlocks, or legal review.
-- It does not invent dollar prices for unpriced ecological or health effects.
-- It does not authorize capital expenditure.
+## What this tool does not do
+
+- It does not check that your probabilities or prices are true.
+- It does not replace certified engineering, safety systems, or legal review.
+- It does not put a price on ecological or health effects you have not priced.
+- It does not authorize spending.
+- It judges each check on its own. If you need two checks together, describe them
+  as one.

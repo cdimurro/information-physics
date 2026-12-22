@@ -1,53 +1,59 @@
-# Agent Guide — `information-physics`
+# Agent Guide — `information-physics` v1.1
 
-`information-physics` is **Layer 5** of the open-source Exergy Lab stack: the
-zero-dependency **Physical-Economic Decision Engine** for real-world capital
-allocation, measurement economics, resource-bounded identifiability, and
-non-compensatory accounting.
+`information-physics` is a standalone, zero-dependency engine for **Evidence
+Auditing, Two-Ledger Real-Value Accounting, Capture-Gap Integrity, and
+Capital-Commitment Decisions**, and serves as **Layer 5** of the open-source
+Exergy Lab stack.
 
 ## Core Scientific & Accounting Invariants
 
-1. **Zero runtime dependencies**: Only Python standard library modules may be
-   imported under `src/information_physics/`. Keep every source module
+1. **Zero runtime dependencies**: Only Python 3.9+ standard library modules may
+   be imported under `src/information_physics/`. Keep every source module
    `<= 300` lines (enforced by `tests/test_public_boundary.py`).
-2. **Non-compensatory guardrails**: Any named guardrail marked `False`
-   (breached) or `None` (unverified) in any possible world disqualifies that
-   option or sets `admissible = False`. Cash ROI or avoided `MWh_ex` must never
-   compensate a breached safety, permit, or covenant limit.
-3. **Strict vector separation**: Keep currency (`USD`, `EUR`, ...), avoided
-   exergy (`MWh_ex`), avoided entropy (`MJ/K` at canonical `T0 = 20.0 C`),
-   fidelity tier (`F0`–`F3`), and affected parties separate. Never invent
-   shadow prices for unpriced physical flows.
-4. **Never guess `F0` states**: When a physical state (e.g., steam temperature,
-   return-loop temperature, ore grade) is unobserved (`F0`), represent the
-   candidate states explicitly as `worlds` and evaluate whether to `check_first`
-   or `act_now`.
-5. **Exact MCP tool cap**: `information-physics-mcp` exposes **10 curated
-   read-only tools** so the full 4-server Exergy Lab stack stays at **60 tools
-   exact** (`14 + 18 + 18 + 10 = 60`). Keep helper bridges and worked-example
-   runners in the Python API and CLI rather than inflating the MCP tool list.
+2. **Domain-agnostic core**: Keep zero energy-specific fields (`sink_c`,
+   `MWh_ex`, `MJ/K`) in the four core primitives (`World`, `Channel`,
+   `ValueVector`, `Case`). All thermodynamic helpers live strictly in
+   `exergy_bridge.py` and `_exergy_math.py`.
+3. **Non-compensatory limits**: Any limit marked `"breach"` (`False`) or
+   `"unverified"` (`None`) blocks admissibility by default
+   (`max_breach_probability = 0.0`). Any explicit non-zero breach tolerance and
+   computed posterior breach probability are printed verbatim in
+   `decision_record.display`.
+4. **Two-Ledger separation**: Keep `decision_party` financial capture, native-unit
+   `real` consequences, affected parties, `stock`/`flow`/`change` kinds, and
+   `F0`–`F3` fidelity tiers separate. Never invent shadow prices.
+5. **Curated 6-tool MCP ceiling**: `information-physics-mcp` exposes exactly
+   **6 curated read-only tools** (`audit_evidence`, `evaluate_case`,
+   `allocate_portfolio`, `audit_capture_gap`, `seal_passport`,
+   `verify_passport`), keeping the 4-server Exergy Lab stack at **56 domain
+   tools + 2 router tools = 58 total** (strictly `<= 60`).
+6. **Accurate formal-proof wording**: Describe `research/lean/InformationPhysicsProofs.lean`
+   as machine-checked supporting lemmas (`dominance_pruning_exact`,
+   `relaxation_certificate_exact`, `voc_nonnegative`), not a verified knapsack
+   algorithm.
 
 ## Recommended Agent Workflow
 
-1. Use `evaluate_decision_policy` for any single project with uncertain worlds,
-   competing real-world actions, guardrails, and optional pre-commitment checks.
-   Note that `financial_payoff_by_world` is **gross** financial payoff before
-   subtracting `upfront_cost_currency`.
-2. Use `allocate_decision_portfolio` when allocating a constrained capital
-   budget across multiple projects (choose `capital_basis="expected"` or
-   `"worst_case_peak"` and optional `max_projects`).
-3. Use `price_measurement` / `rank_measurement_portfolio` when pricing pure `F0`
-   data blindness and sensor/audit budgets.
-4. Use `evaluate_resource_bounded_identifiability` when a claim depends on a
-   finite verification compute budget (`B*`).
-5. Seal audit-ready outputs with `export_value_case` (and `verify_value_case`).
+1. Use `audit_evidence` to audit channel blindness (`completely_hidden_pairs`,
+   `insufficiently_separated_pairs`), DPI bits, claim identification, and
+   Resource-Bounded Identifiability (`B*`).
+2. Use `evaluate_case` for any single commitment decision (including follow-up
+   `observations` and `limit_verifications`). Show `decision_record.display`
+   verbatim before any explanation.
+3. Use `allocate_portfolio` for exact Branch-and-Bound MCKP capital allocation
+   across multiple Cases (with optional `max_projects`, `expected` vs
+   `worst_case_peak` capital, and multi-period `periods` that discount
+   financial NPV only, never physical `real` totals).
+4. Use `audit_capture_gap` for conservative interval Capture Gap with
+   comparability blockers and Attribution Closure (overissuance checks).
+5. Use `seal_passport` and `verify_passport` to seal and independently
+   re-execute canonical v2 SHA-256 passports.
 
 ## Development Checks
 
 ```bash
 pytest -q
 ruff check src tests examples
-ruff format --check src tests examples
 python examples/quickstart.py
-uv build
+python -m information_physics.cli doctor
 ```
