@@ -217,7 +217,8 @@ VALUE_EXERGY_MATCH_SCHEMA: Dict[str, Any] = {
     "properties": {
         "match": {
             "type": "object",
-            "description": "An exergy match: exergy_destruction_avoided_mwh (or "
+            "description": "An exergy match: exergy_destruction_avoided_mwh (or the "
+            "Exergy Ledger match_symbiosis field exergy_destroyed_avoided_mwh, or "
             "exergy_destroyed_before_mwh and exergy_destroyed_after_mwh), with optional "
             "sink_c, fidelity_tier, financial_savings_currency, currency, "
             "protected_threshold_met, source_fx, demand_fx, period, baseline, party.",

@@ -178,6 +178,24 @@ def test_match_becomes_an_outcome_that_evaluate_case_accepts():
     assert evaluate_case(case)["case_id"] == "starter-case"
 
 
+def test_ledger_symbiosis_match_is_accepted_with_its_own_field_name():
+    # Shape of one entry in Exergy Ledger's match_symbiosis output.
+    out = value_exergy_match(
+        {
+            "match": {
+                "source_name": "Steel reheat furnace",
+                "sink_name": "Food plant",
+                "matched_heat_mwh": 1000.0,
+                "exergy_destroyed_avoided_mwh": 1100.0,
+                "fidelity_tier": "F2",
+            }
+        }
+    )
+    real = {e["metric"]: e for e in out["value_vector"]["real"]}
+    assert real["exergy_destruction_avoided"]["amount"] == 1100.0
+    assert real["exergy_destruction_avoided"]["fidelity"] == "F2"
+
+
 @pytest.mark.parametrize(
     "request_, message",
     [

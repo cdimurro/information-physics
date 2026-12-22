@@ -2,6 +2,10 @@
 
 All notable changes to `information-physics` are documented in this file.
 
+## [1.2.1]
+
+- `value_exergy_match` accepts Exergy Ledger `match_symbiosis` results, which name the avoided destruction `exergy_destroyed_avoided_mwh`.
+
 ## [1.2.0]
 
 - Add four read-only MCP tools, for 10 in total: `price_measurement`, `rank_measurements`, `value_exergy_match` and `render_decision_brief`. The same functions are available from Python.

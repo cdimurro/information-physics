@@ -45,13 +45,17 @@ def from_exergy_match(match: Mapping[str, Any]) -> ValueVector:
     """Convert an Exergy Match payload into a native-unit Two-Ledger ValueVector."""
     sink_c = req_num(match, "sink_c", CANONICAL_SINK_C)
     avoided = match.get("exergy_destruction_avoided_mwh")
+    if avoided is None:
+        # Exergy Ledger's match_symbiosis uses this name for the same quantity.
+        avoided = match.get("exergy_destroyed_avoided_mwh")
     if avoided is None and "exergy_destroyed_before_mwh" in match:
         avoided = req_num(match, "exergy_destroyed_before_mwh") - req_num(
             match, "exergy_destroyed_after_mwh"
         )
     if avoided is None:
         raise BridgeError(
-            "match must supply exergy_destruction_avoided_mwh or before/after destruction"
+            "match must supply exergy_destruction_avoided_mwh, "
+            "exergy_destroyed_avoided_mwh or before/after destruction"
         )
     avoided_mwh = max(0.0, float(avoided))
     ent = entropy_from_exergy(avoided_mwh, sink_c)

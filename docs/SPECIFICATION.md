@@ -212,7 +212,9 @@ All thermodynamic helpers remain pure stdlib and live exclusively in
 `exergy_bridge.py` and `_exergy_math.py`:
 - Canonical `T0 = 20.0 C` (293.15 K), `entropy_from_exergy(mwh_ex, sink_c)`,
   `exergy_cost_from_currency(cost, exergy_price)`, and `breakeven_exergy_price`.
-- `from_exergy_match(match)` -> `ValueVector` (unstated fidelity is `F0`)
+- `from_exergy_match(match)` -> `ValueVector` (unstated fidelity is `F0`). Reads
+  `exergy_destruction_avoided_mwh`, Exergy Ledger's `match_symbiosis` field
+  `exergy_destroyed_avoided_mwh`, or before/after destruction.
 - `from_exergy_ledger_record(record, exergy_price_per_mwh=, retrofit_capital=, sensor_cost=)`
   -> `Case`. Reads energy from `thermal_energy_mwh`, `energy_mwh`, or
   `exergy_destroyed_mwh`. A record with no source temperature stays `F0` and
