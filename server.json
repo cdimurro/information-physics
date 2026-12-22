@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.cdimurro/information-physics",
   "title": "Information Physics",
-  "description": "Evidence auditing, Two-Ledger real-value accounting, capture-gap integrity, and capital-commitment decisions.",
+  "description": "Evidence audits, two-ledger value accounting, capture-gap checks and capital-commitment decisions.",
   "repository": {
     "url": "https://github.com/cdimurro/information-physics",
     "source": "github"
