@@ -48,8 +48,10 @@ def normalize_limit_status(value: Any, name: str) -> str:
 
 
 def normalize_limits(raw: Optional[Mapping[str, Any]]) -> Dict[str, str]:
-    if not raw:
+    if raw is None:
         return {}
+    if not isinstance(raw, Mapping):
+        raise ValidationError(f"limits must be an object of name to status, got {raw!r}")
     out: Dict[str, str] = {}
     for key, val in raw.items():
         name = str(key).strip()

@@ -12,6 +12,7 @@ Clean v1.1 schema overhaul aligning Information Physics around its standalone th
 - World prior probabilities follow an explicit all-or-nothing rule (mixed supplied and omitted probabilities raise `ValidationError`).
 - Partition channels require explicit named signal labels (`{"mode": "partition", "groups": {...}}`); list-of-lists partitions are removed.
 - Unrecognized field names raise `ValidationError` instead of being dropped, so an old name such as `guardrails` cannot silently remove a limit.
+- A field with the wrong JSON type, such as a list where an object is expected, raises `ValidationError` instead of crashing or being ignored.
 - A possible world that omits a per-world limit counts as `unverified`, not `pass`, unless the action or case declares that limit `pass`.
 - `audit_capture_gap` treats unstated fidelity as `F0`, requires `exclusivity_verified: true` on both gap sides, rejects non-boolean `exclusivity_verified`, and requires a period on the consequence and every claim.
 - Bridge adapters no longer invent figures. `from_exergy_ledger_record` requires energy, price, capital, and sensor cost, and now reads `energy_mwh` from ledger records. `from_imperative_result` requires its economics and exergy figures and leaves a missing permit `unverified`. `from_exergy_match` treats unstated fidelity as `F0`.

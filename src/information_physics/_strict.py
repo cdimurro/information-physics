@@ -70,10 +70,36 @@ def _check_rows(rows: Any, allowed: Collection[str], where: str) -> None:
         check_fields(row, allowed, f"{where}[{idx}]")
 
 
+def check_optional_object(raw: Any, where: str) -> None:
+    if raw is not None and not isinstance(raw, Mapping):
+        raise ValidationError(f"{where} must be an object")
+
+
+def _check_action_shapes(action: Mapping[str, Any], where: str) -> None:
+    # Parsers read these with "or {}", which would drop False or [] as "no limits".
+    check_optional_object(action.get("limits"), f"{where}.limits")
+    limits_by_world = action.get("limits_by_world")
+    check_optional_object(limits_by_world, f"{where}.limits_by_world")
+    for world_id, limits in (limits_by_world or {}).items():
+        check_optional_object(limits, f"{where}.limits_by_world.{world_id}")
+    check_optional_object(action.get("parametric_outcomes"), f"{where}.parametric_outcomes")
+    by_world = action.get("outcomes_by_world")
+    check_optional_object(by_world, f"{where}.outcomes_by_world")
+    for world_id, vectors in (by_world or {}).items():
+        if not isinstance(vectors, (list, tuple)) or not all(
+            isinstance(vector, Mapping) for vector in vectors
+        ):
+            raise ValidationError(f"{where}.outcomes_by_world.{world_id} must be a list of objects")
+
+
 def check_case(raw: Any) -> None:
     """Check the case object and its plain rows; nested primitives check themselves."""
     check_fields(raw, _CASE, "case")
     _check_rows(raw.get("actions"), ACTION_SCHEMA["properties"], "actions")
+    for idx, action in enumerate(raw.get("actions") or ()):
+        _check_action_shapes(action, f"actions[{idx}]")
+    check_optional_object(raw.get("case_limits"), "case_limits")
+    check_optional_object(raw.get("limit_policies"), "limit_policies")
     _check_rows(
         raw.get("observations"), _CASE["observations"]["items"]["properties"], "observations"
     )
@@ -102,6 +128,7 @@ def check_channel(raw: Any) -> None:
             cost.get("resources"), _COST["resources"]["items"]["properties"], f"{where} resources"
         )
     resolution_fields = _CHANNEL["resolves_case_limits"]["additionalProperties"]["properties"]
+    check_optional_object(raw.get("resolves_case_limits"), f"{where} resolves_case_limits")
     for name, spec in (raw.get("resolves_case_limits") or {}).items():
         check_fields(spec, resolution_fields, f"{where} resolves_case_limits.{name}")
     observes = raw.get("observes")
@@ -113,6 +140,7 @@ def check_channel(raw: Any) -> None:
 
 def check_value_vector(raw: Any) -> None:
     check_fields(raw, _VECTOR, "value vector")
+    check_optional_object(raw.get("limits"), "value vector limits")
     if isinstance(raw.get("capture"), Mapping):
         check_fields(raw["capture"], _VECTOR["capture"]["properties"], "capture")
     _check_rows(raw.get("real"), _VECTOR["real"]["items"]["properties"], "real")
