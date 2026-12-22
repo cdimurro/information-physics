@@ -2,6 +2,12 @@
 
 All notable changes to `information-physics` are documented in this file.
 
+## [1.2.0]
+
+- Add four read-only MCP tools, for 10 in total: `price_measurement`, `rank_measurements`, `value_exergy_match` and `render_decision_brief`. The same functions are available from Python.
+- `price_measurement` returns in a new `{case, channel_id}` shape; it is not the 0.4.1 tool of the same name.
+- The Exergy Lab stack now has 60 domain tools plus 2 router tools.
+
 ## [1.1.1]
 
 - Restore the README `mcp-name` marker so the package can be listed in the MCP Registry.

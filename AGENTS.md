@@ -1,4 +1,4 @@
-# Agent Guide — `information-physics` v1.1
+# Agent Guide — `information-physics` v1.2
 
 `information-physics` is a standalone, zero-dependency engine for **Evidence
 Auditing, Two-Ledger Real-Value Accounting, Capture-Gap Integrity, and
@@ -22,11 +22,13 @@ Exergy Lab stack.
 4. **Two-Ledger separation**: Keep `decision_party` financial capture, native-unit
    `real` consequences, affected parties, `stock`/`flow`/`change` kinds, and
    `F0`–`F3` fidelity tiers separate. Never invent shadow prices.
-5. **Curated 6-tool MCP ceiling**: `information-physics-mcp` exposes exactly
-   **6 curated read-only tools** (`audit_evidence`, `evaluate_case`,
-   `allocate_portfolio`, `audit_capture_gap`, `seal_passport`,
-   `verify_passport`), keeping the 4-server Exergy Lab stack at **56 domain
-   tools + 2 router tools = 58 total** (strictly `<= 60`).
+5. **Curated 10-tool MCP surface**: `information-physics-mcp` exposes exactly
+   **10 curated read-only tools** (`audit_evidence`, `evaluate_case`,
+   `price_measurement`, `rank_measurements`, `allocate_portfolio`,
+   `audit_capture_gap`, `value_exergy_match`, `render_decision_brief`,
+   `seal_passport`, `verify_passport`), giving the 4-server Exergy Lab stack
+   exactly **60 domain tools + 2 router tools = 62 total**. Adding or removing
+   a tool changes that count, so update `exergy-lab` in the same release.
 6. **Accurate formal-proof wording**: Describe `research/lean/InformationPhysicsProofs.lean`
    as machine-checked supporting lemmas (`dominance_pruning_exact`,
    `relaxation_certificate_exact`, `voc_nonnegative`), not a verified knapsack

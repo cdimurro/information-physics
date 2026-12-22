@@ -36,6 +36,8 @@ from .exergy_bridge import (
     from_exergy_match,
     from_imperative_result,
 )
+from .handoff import render_decision_brief, value_exergy_match
+from .measurement import price_measurement, rank_measurements
 from .model import (
     FIDELITY_TIERS,
     LIMIT_STATUSES,
@@ -130,8 +132,11 @@ __all__ = [
     "list_examples",
     "list_schemas",
     "parse_value_vector",
+    "price_measurement",
+    "rank_measurements",
     "relative_entropy",
     "render_brief",
+    "render_decision_brief",
     "render_html_brief",
     "render_markdown_brief",
     "round_floats",
@@ -139,5 +144,6 @@ __all__ = [
     "sha256_hexdigest",
     "summarize_two_ledger",
     "total_variation",
+    "value_exergy_match",
     "verify_passport",
 ]

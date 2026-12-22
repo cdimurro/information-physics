@@ -1,4 +1,4 @@
-"""JSON Schema input definitions for the 6 curated v1.1 Information Physics MCP tools."""
+"""JSON Schema input definitions for the 10 curated Information Physics MCP tools."""
 
 from __future__ import annotations
 
@@ -170,11 +170,83 @@ VERIFY_PASSPORT_SCHEMA: Dict[str, Any] = {
     "additionalProperties": False,
 }
 
+# A reference rather than a fourth copy of the Case schema, which keeps tools/list small.
+_CASE_REFERENCE: Dict[str, Any] = {
+    "type": "object",
+    "required": ["id", "actions"],
+    "description": "The same object evaluate_case takes, with candidate_channels.",
+}
+
+PRICE_MEASUREMENT_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "required": ["case"],
+    "properties": {
+        "case": _CASE_REFERENCE,
+        "channel_id": {
+            "type": "string",
+            "description": "Candidate channel to price. Optional when the case has only one.",
+        },
+    },
+    "additionalProperties": False,
+}
+
+RANK_MEASUREMENTS_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "required": ["case"],
+    "properties": {"case": _CASE_REFERENCE},
+    "additionalProperties": False,
+}
+
+RENDER_DECISION_BRIEF_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "required": ["payload"],
+    "properties": {
+        "payload": {
+            "type": "object",
+            "description": "Output of evaluate_case, allocate_portfolio or audit_capture_gap, "
+            "or a passport that seals one.",
+        },
+        "format": {"type": "string", "enum": ["markdown", "html"]},
+    },
+    "additionalProperties": False,
+}
+
+VALUE_EXERGY_MATCH_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "description": "Supply exactly one of match or ledger_record.",
+    "properties": {
+        "match": {
+            "type": "object",
+            "description": "An exergy match: exergy_destruction_avoided_mwh (or "
+            "exergy_destroyed_before_mwh and exergy_destroyed_after_mwh), with optional "
+            "sink_c, fidelity_tier, financial_savings_currency, currency, "
+            "protected_threshold_met, source_fx, demand_fx, period, baseline, party.",
+        },
+        "ledger_record": {
+            "type": "object",
+            "description": "An exergy ledger record with thermal_energy_mwh, energy_mwh or "
+            "exergy_destroyed_mwh, and optional source_c, source_c_min, source_c_max, "
+            "temperature_basis, fidelity_tier, record_id. Also needs exergy_price_per_mwh, "
+            "retrofit_capital and sensor_cost.",
+        },
+        "exergy_price_per_mwh": {"type": "number", "minimum": 0},
+        "retrofit_capital": {"type": "number", "minimum": 0},
+        "sensor_cost": {"type": "number", "minimum": 0},
+        "sink_c": {"type": "number"},
+        "currency": {"type": "string"},
+    },
+    "additionalProperties": False,
+}
+
 TOOL_SCHEMAS: Dict[str, Dict[str, Any]] = {
     "audit_evidence": AUDIT_EVIDENCE_SCHEMA,
     "evaluate_case": EVALUATE_CASE_SCHEMA,
+    "price_measurement": PRICE_MEASUREMENT_SCHEMA,
+    "rank_measurements": RANK_MEASUREMENTS_SCHEMA,
     "allocate_portfolio": ALLOCATE_PORTFOLIO_SCHEMA,
     "audit_capture_gap": AUDIT_CAPTURE_GAP_SCHEMA,
+    "value_exergy_match": VALUE_EXERGY_MATCH_SCHEMA,
+    "render_decision_brief": RENDER_DECISION_BRIEF_SCHEMA,
     "seal_passport": SEAL_PASSPORT_SCHEMA,
     "verify_passport": VERIFY_PASSPORT_SCHEMA,
 }

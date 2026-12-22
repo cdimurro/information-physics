@@ -1,4 +1,4 @@
-"""Tests for Passports (v2 + legacy v1), 6-tool MCP server, CLI, Reports, and Exergy Bridge."""
+"""Tests for Passports (v2 + legacy v1), 10-tool MCP server, CLI, Reports, and Exergy Bridge."""
 
 from __future__ import annotations
 
@@ -89,17 +89,21 @@ def test_v2_passport_self_reproduction_forgery_rejection_and_v1_compat():
 
 
 @pytest.mark.parametrize("proto", ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"])
-def test_mcp_server_protocol_versions_and_6_tools(proto):
+def test_mcp_server_protocol_versions_and_10_tools(proto):
     session = McpSession()
     init = session("initialize", {"protocolVersion": proto})
     assert init["protocolVersion"] == proto
     listed = session("tools/list", {})
-    assert len(listed["tools"]) == 6
+    assert len(listed["tools"]) == 10
     assert {t["name"] for t in TOOLS} == {
         "audit_evidence",
         "evaluate_case",
+        "price_measurement",
+        "rank_measurements",
         "allocate_portfolio",
         "audit_capture_gap",
+        "value_exergy_match",
+        "render_decision_brief",
         "seal_passport",
         "verify_passport",
     }
@@ -140,7 +144,7 @@ def test_mcp_stdio_roundtrip():
     assert serve_stdio(McpSession(), stdin=io.StringIO(reqs), stdout=out) == 0
     lines = [json.loads(line) for line in out.getvalue().strip().splitlines()]
     assert len(lines) == 2
-    assert len(lines[1]["result"]["tools"]) == 6
+    assert len(lines[1]["result"]["tools"]) == 10
 
 
 def test_cli_update_passport_chain_and_report(tmp_path):

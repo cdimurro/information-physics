@@ -230,10 +230,10 @@ def test_core_primitives_contain_no_energy_specific_fields():
     assert offenders == [], f"energy-specific tokens leaked into core modules: {offenders}"
 
 
-def test_mcp_server_preserves_downstream_contract_and_6_tool_cap():
+def test_mcp_server_preserves_downstream_contract_and_10_tools():
     from information_physics import mcp_server
 
     for sym in ("McpSession", "TOOLS", "handle_request", "SERVER_NAME", "main"):
         assert hasattr(mcp_server, sym), f"missing required downstream export {sym}"
-    assert len(mcp_server.TOOLS) == 6
+    assert len(mcp_server.TOOLS) == 10
     assert mcp_server.SERVER_NAME == "information-physics"

@@ -10,7 +10,10 @@ description: Decide whether to commit capital, check something first, or hold, w
 | Question | MCP tool | CLI command |
 | :--- | :--- | :--- |
 | Commit now, check first, or hold? | `evaluate_case` | `evaluate` |
+| What is one check worth paying for? Which of several checks comes first? | `price_measurement`, `rank_measurements` | MCP or Python |
 | What does current evidence hide? Is a claim identified? Is this compute budget enough? | `audit_evidence` | `audit` |
+| What does this exergy match or ledger record mean for a decision? | `value_exergy_match` | MCP or Python |
+| Write the result up as a Markdown or HTML brief | `render_decision_brief` | `report` |
 | How should a budget split across several cases? | `allocate_portfolio` | `allocate` |
 | Does attributed value exceed what is captured? Are claims overissued? | `audit_capture_gap` | `gap` |
 | Seal or check a decision record | `seal_passport`, `verify_passport` | `seal`, `verify` |

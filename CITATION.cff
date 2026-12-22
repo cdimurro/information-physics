@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use Information Physics in research, underwriting, or agent workflows, please cite this release."
 title: "Information Physics: pricing physical assets and commodities under incomplete observation"
 type: software
-version: 0.2.1
+version: 1.2.0
 authors:
   - name: "Exergy Lab"
 repository-code: "https://github.com/cdimurro/information-physics"

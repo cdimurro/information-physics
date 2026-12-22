@@ -1,7 +1,7 @@
 # AI Agent and MCP Integration Guide
 
 `information-physics-mcp` is a read-only stdio MCP server with no runtime
-dependencies. It has 6 tools, each with an input schema, `readOnlyHint`
+dependencies. It has 10 tools, each with an input schema, `readOnlyHint`
 annotations, protocol version negotiation, and structured error hints.
 
 ## Setup
@@ -17,19 +17,22 @@ annotations, protocol version negotiation, and structured error hints.
 }
 ```
 
-The `exergy-lab` bundle currently pins `information-physics` 0.4.1, which has a
-different tool set. Until the bundle moves, use the config above for the tools
-described here.
+The `exergy-lab` 0.6.0 bundle includes these tools. Older bundles pin earlier
+releases with a different tool set.
 
 The agent instructions are in
 [`.agents/skills/information-physics/SKILL.md`](../.agents/skills/information-physics/SKILL.md).
 
-## The 6 tools
+## The 10 tools
 
 | Tool | Use it to |
 | :--- | :--- |
 | `audit_evidence` | Find what current evidence cannot tell apart, test whether a claim is identified, and find the smallest compute budget that identifies it. |
 | `evaluate_case` | Decide whether to commit now, check first, or hold. |
+| `price_measurement` | Find the most one check is worth paying for. |
+| `rank_measurements` | Order several checks by value after cost. |
+| `value_exergy_match` | Turn an exergy match or ledger record into decision input. |
+| `render_decision_brief` | Turn a result into a Markdown or HTML brief. |
 | `allocate_portfolio` | Split a budget across several cases and set aside those a limit blocks. |
 | `audit_capture_gap` | Compare attributed value with captured value, and claims with the consequence they share. |
 | `seal_passport` | Seal an input and its result into a SHA-256 passport. |

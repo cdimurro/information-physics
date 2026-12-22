@@ -1,4 +1,4 @@
-# Specification: `information-physics` v1.1
+# Specification: `information-physics` v1.2
 
 **Information Physics** is a zero-dependency, pure-Python engine for **Evidence
 Auditing, Two-Ledger Real-Value Accounting, Capture-Gap Integrity, and
@@ -6,9 +6,8 @@ Capital-Commitment Decisions**.
 
 It stands on its own across finance, real assets, infrastructure, ecosystems,
 policy, R&D, and industrial operations, and also serves as **Layer 5** of the
-open-source Exergy Lab stack (6 curated read-only MCP tools, keeping the full
-stack at **56 domain tools + 2 router tools = 58 total**, strictly within the
-**<= 60 MCP tool** stack ceiling).
+open-source Exergy Lab stack (10 curated read-only MCP tools; the full stack
+has **60 domain tools + 2 router tools = 62 total**).
 
 ---
 
@@ -186,20 +185,24 @@ and `seal_passport`.
 
 ---
 
-## 2. The 6 Curated Read-Only MCP Tools
+## 2. The 10 Curated Read-Only MCP Tools
 
-`information-physics-mcp` exposes exactly **6 read-only tools** (keeping the
-4-server Exergy Lab stack at **56 domain tools + 2 router tools = 58 <= 60**),
+`information-physics-mcp` exposes exactly **10 read-only tools** (giving the
+4-server Exergy Lab stack **60 domain tools + 2 router tools = 62**),
 preserving `McpSession`, `TOOLS`, `handle_request`, `SERVER_NAME`, and `main`.
 
 | # | MCP Tool | Role |
 | :-: | :--- | :--- |
 | 1 | `audit_evidence` | Channel blindness (`completely_hidden_pairs` with `TV == 0` and `insufficiently_separated_pairs` under `limit_policies`/claim thresholds), DPI bits, claim identification, and Resource-Bounded Identifiability (`B*` + `monotone_evsi_verified`). |
 | 2 | `evaluate_case` | Unified Bayesian decision gate (including `observations` & `limit_verifications`): Blindness Audit, Two-Ledger per-party accounts, Commitment Verdict (`commit_now` \| `upgrade_channel` \| `do_not_commit` \| `blocked_by_limit` \| `indeterminate_interval`), signal playbook, exact `channel_cost_ceilings`, `minimax_regret`, `value_if_passed` (single and joint), and mandatory `decision_record.display`. |
-| 3 | `allocate_portfolio` | Exact Branch-and-Bound Multiple-Choice Knapsack (MCKP) capital & measurement allocator supported by Lean 4 machine-checked supporting lemmas (`dominance_pruning_exact`, `relaxation_certificate_exact`, `voc_nonnegative`), with Bienstock `max_projects` cap, `expected` vs `worst_case_peak` capital, multi-period `periods` (discounting financial NPV only; never discounting physical `real` totals), VoC gain vs greedy, and automatic limit quarantine. |
-| 4 | `audit_capture_gap` | Conservative interval Capture Gap (`[capture_low - attributed_high, capture_high - attributed_low]`) with explicit `gap_blockers` when unit, period, monetary basis, evidence, or exclusivity do not match (unstated fidelity is `F0`, and both sides need `exclusivity_verified: true`; the consequence and every claim need a period), plus conservative Attribution Closure (`overissued` iff `S_low > W_high`; `within_consequence` iff `S_high <= W_low`; `possible_overissuance` otherwise). |
-| 5 | `seal_passport` | Computes or verifies `result == compute(kind, input)` and seals `(kind, input, result, parent_passport_digest)` into a canonical v2 SHA-256 Real-Value Passport. Stores the exact input it computed from, with whole numbers written as integers so a JSON client cannot change the digest. Rejects forged or mismatched results. |
-| 6 | `verify_passport` | Checks `digest_valid`, re-executes `input` to verify `reproduced: true/false`, checks `parent_chain_valid` when `parent_passport` is supplied, and returns explicit scope and non-claims (supports v2 and legacy v1 read verification). |
+| 3 | `price_measurement` | Input `{case, channel_id?}`. Returns the `[low, high]` break-even price of one candidate channel: listed cost plus its value after cost, measured against the best action available without any check. A channel whose signals can leave no admissible action, or an undecided one, gets no price. |
+| 4 | `rank_measurements` | Input `{case}`. Every candidate channel ordered by the low estimate of value after cost (ties as in `evaluate_case`), each with its break-even price. |
+| 5 | `allocate_portfolio` | Exact Branch-and-Bound Multiple-Choice Knapsack (MCKP) capital & measurement allocator supported by Lean 4 machine-checked supporting lemmas (`dominance_pruning_exact`, `relaxation_certificate_exact`, `voc_nonnegative`), with Bienstock `max_projects` cap, `expected` vs `worst_case_peak` capital, multi-period `periods` (discounting financial NPV only; never discounting physical `real` totals), VoC gain vs greedy, and automatic limit quarantine. |
+| 6 | `audit_capture_gap` | Conservative interval Capture Gap (`[capture_low - attributed_high, capture_high - attributed_low]`) with explicit `gap_blockers` when unit, period, monetary basis, evidence, or exclusivity do not match (unstated fidelity is `F0`, and both sides need `exclusivity_verified: true`; the consequence and every claim need a period), plus conservative Attribution Closure (`overissued` iff `S_low > W_high`; `within_consequence` iff `S_high <= W_low`; `possible_overissuance` otherwise). |
+| 7 | `value_exergy_match` | Input `{match}` -> `{kind: "value_vector", value_vector}`, or `{ledger_record, exergy_price_per_mwh, retrofit_capital, sensor_cost, sink_c?, currency?}` -> `{kind: "case", case}`. A record with no source temperature stays `F0` and blind. |
+| 8 | `render_decision_brief` | Input `{payload, format?}` -> `{format, content}`. `payload` is an `evaluate_case`, `allocate_portfolio` or `audit_capture_gap` result, or a passport sealing one; `format` is `markdown` (default) or `html`. |
+| 9 | `seal_passport` | Computes or verifies `result == compute(kind, input)` and seals `(kind, input, result, parent_passport_digest)` into a canonical v2 SHA-256 Real-Value Passport. Stores the exact input it computed from, with whole numbers written as integers so a JSON client cannot change the digest. Rejects forged or mismatched results. |
+| 10 | `verify_passport` | Checks `digest_valid`, re-executes `input` to verify `reproduced: true/false`, checks `parent_chain_valid` when `parent_passport` is supplied, and returns explicit scope and non-claims (supports v2 and legacy v1 read verification). |
 
 ---
 
@@ -231,7 +234,7 @@ Adapters list every value they assume in the case's `assumptions`.
 | `evaluate_channel_identification` | `audit_evidence` (`claim`) |
 | `evaluate_resource_bounded_identifiability` | `audit_evidence` (`candidate_channels` with `budget_units` + `authorized_budget_units`) |
 | `evaluate_decision_policy` | `evaluate_case` |
-| `price_measurement` | `evaluate_case` (or `exergy_bridge.exergy_measurement_case(...)` -> `evaluate_case`) |
+| `price_measurement` | `evaluate_case` (or `exergy_bridge.exergy_measurement_case(...)` -> `evaluate_case`); `v1.2.0` adds a new `price_measurement` with a `{case, channel_id}` input |
 | `build_real_value_account` | `ValueVector` inside `evaluate_case` / Python `parse_value_vector` / CLI `ledger` |
 | `allocate_decision_portfolio` | `allocate_portfolio` |
 | `rank_measurement_portfolio` | `allocate_portfolio` |
@@ -241,7 +244,7 @@ Adapters list every value they assume in the case's `assumptions`.
 
 ---
 
-## 5. Planned v1.2 Extensions (Explicitly Deferred Out of v1.1)
+## 5. Planned Extensions (Not Yet Included)
 
 1. **`shared_channels` in `allocate_portfolio`:** Cross-case shared diligence checks paying cost once across linked cases inside exact MCKP.
 2. **Exact connected `prior_flip_bounds`:** Breakpoint enumeration across all piecewise-linear kinks and pairwise intersections of `V_blind(t)` and `EVSI_c(t)` returning the exact connected `[p_min, p_max]` around the current prior plus `disconnected_regimes_exist`.

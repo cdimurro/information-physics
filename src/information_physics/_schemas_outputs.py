@@ -1,4 +1,4 @@
-"""JSON Schema output definitions for the 6 curated v1.1 MCP tools (2025-06-18 / 2025-11-25)."""
+"""JSON Schema output definitions for the 10 curated MCP tools (2025-06-18 / 2025-11-25)."""
 
 from __future__ import annotations
 
@@ -32,6 +32,26 @@ OUTPUT_SCHEMAS: Dict[str, Dict[str, Any]] = {
             "decision_record",
         ],
     },
+    "price_measurement": {
+        "type": "object",
+        "required": [
+            "case_id",
+            "channel_id",
+            "listed_cost",
+            "priceable",
+            "max_price_low",
+            "max_price_high",
+            "worth_listed_cost",
+            "verdict",
+            "display",
+        ],
+    },
+    "rank_measurements": {
+        "type": "object",
+        "required": ["case_id", "verdict", "recommended_channel_id", "ranking", "display"],
+    },
+    "value_exergy_match": {"type": "object", "required": ["kind", "next_step"]},
+    "render_decision_brief": {"type": "object", "required": ["format", "content"]},
     "allocate_portfolio": {
         "type": "object",
         "required": [

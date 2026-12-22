@@ -1,4 +1,4 @@
-"""Minimal runnable v1.1 starter JSON templates for all 6 MCP tools."""
+"""Minimal runnable starter JSON templates for the 10 MCP tools."""
 
 from __future__ import annotations
 
@@ -163,4 +163,35 @@ TEMPLATES["allocate_portfolio"] = {
 TEMPLATES["seal_passport"] = {
     "kind": "audit_capture_gap",
     "input": TEMPLATES["audit_capture_gap"],
+}
+# A small breach tolerance, so a good enough check can unlock the commitment and has a price.
+_PRICED_CASE: Dict[str, Any] = {
+    **TEMPLATES["evaluate_case"],
+    "limit_policies": {"safety_spec": {"max_breach_probability": 0.05}},
+}
+TEMPLATES["price_measurement"] = {"case": _PRICED_CASE, "channel_id": "field_test"}
+TEMPLATES["rank_measurements"] = {
+    "case": {
+        **_PRICED_CASE,
+        "candidate_channels": [
+            *_PRICED_CASE["candidate_channels"],
+            {
+                "id": "desk_review",
+                "kind": "candidate",
+                "cost": {"amount": 1000, "currency": "USD"},
+                "observes": {"mode": "accuracy", "value": 0.7},
+            },
+        ],
+    }
+}
+TEMPLATES["value_exergy_match"] = {
+    "ledger_record": {
+        "record_id": "starter-kiln",
+        "thermal_energy_mwh": 12000,
+        "source_c": 350,
+        "temperature_basis": "measured",
+    },
+    "exergy_price_per_mwh": 60,
+    "retrofit_capital": 120000,
+    "sensor_cost": 8000,
 }

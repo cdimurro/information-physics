@@ -42,7 +42,6 @@ REMOVED_NAMES = (
     "guardrails",
     "guardrails_by_world",
     "is_safe_fallback",
-    "price_measurement",
     "rank_measurement_portfolio",
     "upfront_cost_currency",
     "verify_value_case",

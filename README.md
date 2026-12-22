@@ -14,18 +14,22 @@
 
 ---
 
-## Four Core Primitives, Six Curated MCP Tools
+## Four Core Primitives, Ten Curated MCP Tools
 
-Information Physics v1.1 unifies every workflow around four domain-agnostic primitives (`World`, `Channel`, `ValueVector`, `Case`) and exposes **6 curated read-only MCP tools** (keeping the 4-server Exergy Lab stack at **56 domain tools + 2 router tools = 58 total**, within the `<= 60` tool ceiling):
+Information Physics unifies every workflow around four domain-agnostic primitives (`World`, `Channel`, `ValueVector`, `Case`) and exposes **10 curated read-only MCP tools** (the 4-server Exergy Lab stack has **60 domain tools + 2 router tools = 62 total**):
 
 | # | Tool | What it does |
 | :-: | :--- | :--- |
 | 1 | `audit_evidence` | Audits channel blindness (`completely_hidden_pairs` with `TV == 0` and `insufficiently_separated_pairs`), DPI visible/hidden bits, claim identification, and Resource-Bounded Identifiability (`B*` + `monotone_evsi_verified`). |
 | 2 | `evaluate_case` | Unified Bayesian commitment gate (`commit_now`, `upgrade_channel`, `do_not_commit`, `blocked_by_limit`, `indeterminate_interval`) with non-compensatory limits, follow-up `observations` & `limit_verifications`, Two-Ledger per-party accounts, signal playbook, exact `channel_cost_ceilings`, `minimax_regret`, `value_if_passed`, and verbatim `decision_record.display`. |
-| 3 | `allocate_portfolio` | Exact Branch-and-Bound Multiple-Choice Knapsack (MCKP) capital & channel allocator (supported by Lean 4 supporting lemmas `dominance_pruning_exact`, `relaxation_certificate_exact`, `voc_nonnegative`), with optional `max_projects`, `expected` vs `worst_case_peak` capital, multi-period `periods` (discounting financial NPV only; never discounting physical `real` units), VoC gain vs greedy, and automatic limit quarantine. |
-| 4 | `audit_capture_gap` | Conservative interval Capture Gap (`[capture_low - attributed_high, capture_high - attributed_low]`) with explicit comparability blockers (unit, period, monetary basis, `F0`, unverified exclusivity) plus conservative Attribution Closure (`within_consequence`, `possible_overissuance`, `overissued`). |
-| 5 | `seal_passport` | Computes or verifies `result == compute(kind, input)` and seals `(kind, input, result, parent_passport_digest)` into a canonical v2 SHA-256 passport. Rejects forged results. |
-| 6 | `verify_passport` | Verifies SHA-256 digest integrity, re-executes `input` to verify `reproduced: true/false`, validates any supplied `parent_passport` chain, and reports explicit scope and non-claims (supports v2 and legacy v1 read verification). |
+| 3 | `price_measurement` | The most one candidate check is worth paying for, compared with acting now, as a `[low, high]` price, and whether its listed cost is worth it. |
+| 4 | `rank_measurements` | Every candidate check ordered by value after cost, using the same numbers as `evaluate_case`. |
+| 5 | `allocate_portfolio` | Exact Branch-and-Bound Multiple-Choice Knapsack (MCKP) capital & channel allocator (supported by Lean 4 supporting lemmas `dominance_pruning_exact`, `relaxation_certificate_exact`, `voc_nonnegative`), with optional `max_projects`, `expected` vs `worst_case_peak` capital, multi-period `periods` (discounting financial NPV only; never discounting physical `real` units), VoC gain vs greedy, and automatic limit quarantine. |
+| 6 | `audit_capture_gap` | Conservative interval Capture Gap (`[capture_low - attributed_high, capture_high - attributed_low]`) with explicit comparability blockers (unit, period, monetary basis, `F0`, unverified exclusivity) plus conservative Attribution Closure (`within_consequence`, `possible_overissuance`, `overissued`). |
+| 7 | `value_exergy_match` | Turns an exergy match into a `ValueVector`, or an exergy ledger record plus price, capital and sensor cost into a ready `evaluate_case` input. |
+| 8 | `render_decision_brief` | Renders an `evaluate_case`, `allocate_portfolio` or `audit_capture_gap` result, or a passport that seals one, as a Markdown or HTML brief. |
+| 9 | `seal_passport` | Computes or verifies `result == compute(kind, input)` and seals `(kind, input, result, parent_passport_digest)` into a canonical v2 SHA-256 passport. Rejects forged results. |
+| 10 | `verify_passport` | Verifies SHA-256 digest integrity, re-executes `input` to verify `reproduced: true/false`, validates any supplied `parent_passport` chain, and reports explicit scope and non-claims (supports v2 and legacy v1 read verification). |
 
 ---
 
@@ -87,7 +91,7 @@ Core v1.1 primitives contain zero energy-specific fields (`sink_c`, `MWh_ex`, `M
 
 ## Migration from `v0.4.1` to `v1.1.0`
 
-`v1.1.0` is a clean break with no legacy shims, and it rejects unrecognized field names. Full contract details live in [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md).
+`v1.1.0` is a clean break with no legacy shims, and it rejects unrecognized field names. `v1.2.0` adds four tools, including `price_measurement` again with a new `{case, channel_id}` input. Full contract details live in [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md).
 
 | `v0.4.1` Tool / Concept | `v1.1.0` Replacement |
 | :--- | :--- |

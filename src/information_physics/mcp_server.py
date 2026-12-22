@@ -1,4 +1,4 @@
-"""Zero-dependency JSON-RPC MCP server exposing the 6 curated v1.1 Information Physics tools."""
+"""Zero-dependency JSON-RPC MCP server exposing the 10 curated Information Physics tools."""
 
 from __future__ import annotations
 
@@ -28,21 +28,25 @@ READ_ONLY_ANNOTATIONS: Dict[str, bool] = {
     "openWorldHint": False,
 }
 SERVER_INSTRUCTIONS = (
-    "Information Physics v1.1 is a zero-dependency engine for Evidence Auditing, "
+    "Information Physics is a zero-dependency engine for Evidence Auditing, "
     "Two-Ledger Real-Value Accounting, Capture-Gap Integrity, and Capital-Commitment Decisions "
-    "(and Layer 5 of the Exergy Lab stack). It exposes 6 curated read-only tools: "
+    "(and Layer 5 of the Exergy Lab stack). It exposes 10 curated read-only tools: "
     "(1) `audit_evidence` audits channel blindness, DPI bits, claim identification, and "
     "Resource-Bounded Identifiability (B*); "
     "(2) `evaluate_case` runs the unified Bayesian commitment gate (`commit_now`, "
     "`upgrade_channel`, `do_not_commit`, `blocked_by_limit`, `indeterminate_interval`) with "
     "non-compensatory limits, Two-Ledger per-party accounts, follow-up `observations` & "
     "`limit_verifications`, and mandatory `decision_record.display`; "
-    "(3) `allocate_portfolio` allocates constrained capital across competing Cases via exact "
+    "(3) `price_measurement` gives the most one candidate check is worth paying for and "
+    "(4) `rank_measurements` ranks several checks by value after cost; "
+    "(5) `allocate_portfolio` allocates constrained capital across competing Cases via exact "
     "Branch-and-Bound MCKP (with optional `max_projects`, `expected`/`worst_case_peak`, and "
     "multi-period `periods`) while quarantining limit-blocked cases; "
-    "(4) `audit_capture_gap` computes conservative interval Capture Gap with comparability "
+    "(6) `audit_capture_gap` computes conservative interval Capture Gap with comparability "
     "blockers and Attribution Closure (overissuance audit); "
-    "(5) `seal_passport` and (6) `verify_passport` seal and independently re-execute canonical "
+    "(7) `value_exergy_match` turns an exergy match or ledger record into `evaluate_case` "
+    "input and (8) `render_decision_brief` renders a result as Markdown or HTML; "
+    "(9) `seal_passport` and (10) `verify_passport` seal and independently re-execute canonical "
     "v2 SHA-256 passports. Always show `decision_record.display` verbatim before any explanation. "
     "Never invent probabilities, prices, or clearances; treat results as screening, not authority."
 )
@@ -75,6 +79,18 @@ TOOLS: List[Dict[str, Any]] = [
         "only, not clearance.",
     ),
     _tool_spec(
+        "price_measurement",
+        "PRICE OF ONE CHECK: the most a candidate measurement, inspection or audit is worth "
+        "paying for, compared with acting now, and whether its listed cost is worth it. Uses "
+        "the same numbers as evaluate_case. Returns a [low, high] price when values are ranges.",
+    ),
+    _tool_spec(
+        "rank_measurements",
+        "RANK CHECKS: order every candidate check by value after cost (lowest estimate first), "
+        "with the most each is worth paying for. Checks whose results could leave no allowed "
+        "action are listed last without a price.",
+    ),
+    _tool_spec(
         "allocate_portfolio",
         "EXACT CAPITAL ALLOCATOR: Allocate a constrained currency budget (and optional "
         "max_projects or multi-period schedule) across competing Cases via exact Branch-and-Bound "
@@ -87,6 +103,17 @@ TOOLS: List[Dict[str, Any]] = [
         "capture_high - attributed_low]) with explicit comparability blockers (unit, period, "
         "basis, F0, unverified exclusivity) and conservative Attribution Closure "
         "(within_consequence, possible_overissuance, or overissued). Unstated fidelity is F0.",
+    ),
+    _tool_spec(
+        "value_exergy_match",
+        "EXERGY TO DECISION: turn an exergy match into a Two-Ledger value_vector, or an exergy "
+        "ledger record plus exergy price, retrofit capital and sensor cost into a ready "
+        "evaluate_case input. A record with no temperature stays unidentified (F0).",
+    ),
+    _tool_spec(
+        "render_decision_brief",
+        "BRIEF: render an evaluate_case, allocate_portfolio or audit_capture_gap result (or a "
+        "passport that seals one) as a Markdown or HTML decision brief.",
     ),
     _tool_spec(
         "seal_passport",

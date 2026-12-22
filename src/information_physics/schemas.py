@@ -1,4 +1,4 @@
-"""Public schema registry for the 6 curated v1.1 Information Physics MCP tools."""
+"""Public schema registry for the 10 curated Information Physics MCP tools."""
 
 from __future__ import annotations
 
@@ -39,6 +39,10 @@ __all__ = [
 
 # A verify template needs a matching digest, so seal the starter input instead of hard-coding one.
 TEMPLATES["verify_passport"] = {"passport": seal_passport(TEMPLATES["seal_passport"])}
+TEMPLATES["render_decision_brief"] = {
+    "payload": TEMPLATES["verify_passport"]["passport"],
+    "format": "markdown",
+}
 
 
 def list_schemas() -> List[str]:
