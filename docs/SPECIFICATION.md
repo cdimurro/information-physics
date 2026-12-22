@@ -1,4 +1,4 @@
-# Specification: `information-physics` v1.0
+# Specification: `information-physics` v1.1
 
 **Information Physics** is a zero-dependency, pure-Python engine for **Evidence
 Auditing, Two-Ledger Real-Value Accounting, Capture-Gap Integrity, and
@@ -38,7 +38,8 @@ stack at **56 domain tools + 2 router tools = 58 total**, strictly within the
 ## 1. Unified Core Schema: Four Primitives
 
 All six MCP tools, CLI commands, and Python entrypoints share four primitives
-and three helper types.
+and three helper types. Unrecognized field names are rejected with
+`ValidationError`; `facts`, `provenance`, and signal names are free-form.
 
 ### Helper Types
 
@@ -94,7 +95,9 @@ compute verification rung mapping worlds to observable signals.
   }
   ```
   An unrelated channel with empty `resolves_case_limits` can never clear a
-  `case_limits` entry.
+  `case_limits` entry. Each named limit must appear in `case_limits` or
+  `limit_verifications`, and a channel settles it only while it is
+  `"unverified"`; a recorded `"pass"` or `"breach"` stands.
 - `observes` (compiles to a validated row-stochastic matrix `M[world][signal]`):
   1. `{"mode": "blind"}` (`F0`: every world emits `"unresolved"` with prob `1.0`).
   2. `{"mode": "partition", "groups": {"<signal_label>": ["w1", "w2"], ...}}`:
@@ -138,6 +141,8 @@ and `seal_passport`.
   per-limit breach probability ceiling in `[0.0, 1.0)`. **Default is strictly
   `0.0`** (zero-tolerance veto). Any non-zero tolerance and computed residual
   `posterior_breach_probability` are printed verbatim in `decision_record.display`.
+- `assumptions` (optional list of strings): values assumed rather than measured,
+  printed under "Assumed, not measured" in `decision_record.display`.
 - `worlds` (or `continuous_prior`), `current_channel` (defaults to `"blind"`),
   `candidate_channels` (optional list).
 - `observations` (optional list of `{"channel_id": str, "signal": str}`):
@@ -164,6 +169,9 @@ and `seal_passport`.
    action `a`:
    - Any `"unverified"` status on `case_limits`, `action.limits`, or `(a, w)`
      with `P(w | signal) > 0` hard-blocks `a`.
+   - If any world declares `L` for `a`, a world with `P(w | signal) > 0` that
+     omits it counts as `"unverified"`, unless `action.limits` or `case_limits`
+     declares `L` as `"pass"`.
    - Otherwise `p_breach(a, L | signal) = sum_{w : L(a, w) == "breach"} P(w | signal)`
      must satisfy `p_breach <= max_breach_probability(L)`.
 3. **Interval `capture.amount`:**
@@ -189,8 +197,8 @@ preserving `McpSession`, `TOOLS`, `handle_request`, `SERVER_NAME`, and `main`.
 | 1 | `audit_evidence` | Channel blindness (`completely_hidden_pairs` with `TV == 0` and `insufficiently_separated_pairs` under `limit_policies`/claim thresholds), DPI bits, claim identification, and Resource-Bounded Identifiability (`B*` + `monotone_evsi_verified`). |
 | 2 | `evaluate_case` | Unified Bayesian decision gate (including `observations` & `limit_verifications`): Blindness Audit, Two-Ledger per-party accounts, Commitment Verdict (`commit_now` \| `upgrade_channel` \| `do_not_commit` \| `blocked_by_limit` \| `indeterminate_interval`), signal playbook, exact `channel_cost_ceilings`, `minimax_regret`, `value_if_passed` (single and joint), and mandatory `decision_record.display`. |
 | 3 | `allocate_portfolio` | Exact Branch-and-Bound Multiple-Choice Knapsack (MCKP) capital & measurement allocator supported by Lean 4 machine-checked supporting lemmas (`dominance_pruning_exact`, `relaxation_certificate_exact`, `voc_nonnegative`), with Bienstock `max_projects` cap, `expected` vs `worst_case_peak` capital, multi-period `periods` (discounting financial NPV only; never discounting physical `real` totals), VoC gain vs greedy, and automatic limit quarantine. |
-| 4 | `audit_capture_gap` | Conservative interval Capture Gap (`[capture_low - attributed_high, capture_high - attributed_low]`) with explicit `gap_blockers` when unit, period, monetary basis, evidence, or exclusivity do not match, plus conservative Attribution Closure (`overissued` iff `S_low > W_high`; `within_consequence` iff `S_high <= W_low`; `possible_overissuance` otherwise). |
-| 5 | `seal_passport` | Computes or verifies `result == compute(kind, input)` and seals `(kind, input, result, parent_passport_digest)` into a canonical v2 SHA-256 Real-Value Passport. Rejects forged or mismatched results. |
+| 4 | `audit_capture_gap` | Conservative interval Capture Gap (`[capture_low - attributed_high, capture_high - attributed_low]`) with explicit `gap_blockers` when unit, period, monetary basis, evidence, or exclusivity do not match (unstated fidelity is `F0`, and both sides need `exclusivity_verified: true`; the consequence and every claim need a period), plus conservative Attribution Closure (`overissued` iff `S_low > W_high`; `within_consequence` iff `S_high <= W_low`; `possible_overissuance` otherwise). |
+| 5 | `seal_passport` | Computes or verifies `result == compute(kind, input)` and seals `(kind, input, result, parent_passport_digest)` into a canonical v2 SHA-256 Real-Value Passport. Stores the exact input it computed from, with whole numbers written as integers so a JSON client cannot change the digest. Rejects forged or mismatched results. |
 | 6 | `verify_passport` | Checks `digest_valid`, re-executes `input` to verify `reproduced: true/false`, checks `parent_chain_valid` when `parent_passport` is supplied, and returns explicit scope and non-claims (supports v2 and legacy v1 read verification). |
 
 ---
@@ -201,24 +209,30 @@ All thermodynamic helpers remain pure stdlib and live exclusively in
 `exergy_bridge.py` and `_exergy_math.py`:
 - Canonical `T0 = 20.0 C` (293.15 K), `entropy_from_exergy(mwh_ex, sink_c)`,
   `exergy_cost_from_currency(cost, exergy_price)`, and `breakeven_exergy_price`.
-- `from_exergy_match(match)` -> `ValueVector`
-- `from_exergy_ledger_record(record)` -> `Case` (preserving `F0` as `"blind"`)
-- `from_imperative_result(result)` -> `Case`
+- `from_exergy_match(match)` -> `ValueVector` (unstated fidelity is `F0`)
+- `from_exergy_ledger_record(record, exergy_price_per_mwh=, retrofit_capital=, sensor_cost=)`
+  -> `Case`. Reads energy from `thermal_energy_mwh`, `energy_mwh`, or
+  `exergy_destroyed_mwh`. A record with no source temperature stays `F0` and
+  `"blind"`.
+- `from_imperative_result(result)` -> `Case`. Needs capex, gross savings,
+  avoided exergy, and audit cost; a missing `permit_status` stays `"unverified"`.
+
+Adapters list every value they assume in the case's `assumptions`.
 
 ---
 
-## 4. Migration Table (`v0.4.1` -> `v1.0.0`)
+## 4. Migration Table (`v0.4.1` -> `v1.1.0`)
 
-`v1.0.0` is a clean break with no legacy shims.
+`v1.1.0` is a clean break with no legacy shims.
 
-| `v0.4.1` MCP Tool / Concept | `v1.0.0` Replacement |
+| `v0.4.1` MCP Tool / Concept | `v1.1.0` Replacement |
 | :--- | :--- |
 | `compute_channel_projection` | `audit_evidence` (`compare_distributions`) |
 | `evaluate_channel_identification` | `audit_evidence` (`claim`) |
 | `evaluate_resource_bounded_identifiability` | `audit_evidence` (`candidate_channels` with `budget_units` + `authorized_budget_units`) |
 | `evaluate_decision_policy` | `evaluate_case` |
 | `price_measurement` | `evaluate_case` (or `exergy_bridge.exergy_measurement_case(...)` -> `evaluate_case`) |
-| `build_real_value_account` | `ValueVector` inside `evaluate_case` / Python `build_value_vector` / CLI `ledger` |
+| `build_real_value_account` | `ValueVector` inside `evaluate_case` / Python `parse_value_vector` / CLI `ledger` |
 | `allocate_decision_portfolio` | `allocate_portfolio` |
 | `rank_measurement_portfolio` | `allocate_portfolio` |
 | `export_value_case` | `seal_passport` |
@@ -227,7 +241,7 @@ All thermodynamic helpers remain pure stdlib and live exclusively in
 
 ---
 
-## 5. Planned v1.1 Extensions (Explicitly Deferred Out of v1.0)
+## 5. Planned v1.2 Extensions (Explicitly Deferred Out of v1.1)
 
 1. **`shared_channels` in `allocate_portfolio`:** Cross-case shared diligence checks paying cost once across linked cases inside exact MCKP.
 2. **Exact connected `prior_flip_bounds`:** Breakpoint enumeration across all piecewise-linear kinks and pairwise intersections of `V_blind(t)` and `EVSI_c(t)` returning the exact connected `[p_min, p_max]` around the current prior plus `disconnected_regimes_exist`.

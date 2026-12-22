@@ -1,270 +1,242 @@
-"""Finite observation channels and the Data Processing Inequality.
-
-A channel is the physical bottleneck between a world state and what an observer
-can actually record. Coarse observations can never *increase* distinguishability,
-so the information a channel destroys is a measurable quantity rather than a
-modelling assumption.
-"""
+"""Observation channel compilation, KL/DPI, Total Variation, and exact Bayes updates."""
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Mapping, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Sequence, Tuple
 
-
-class ChannelError(ValueError):
-    """Raised for malformed distributions or stochastic matrices."""
-
+from .model import (
+    EvidenceContradictionError,
+    ValidationError,
+    World,
+    finite_float,
+)
+from .model_case import Channel, Observation
 
 NAT_TO_BIT = 1.0 / math.log(2.0)
+_STOCHASTIC_TOL = 1e-9
 
 
-def _normalize(distribution: Mapping[str, float], what: str) -> Dict[str, float]:
-    if not distribution:
-        raise ChannelError(f"{what} must have at least one outcome")
+def normalize_distribution(dist: Mapping[str, float], what: str) -> Dict[str, float]:
+    if not dist:
+        raise ValidationError(f"{what} must have at least one entry")
     cleaned: Dict[str, float] = {}
-    for key, value in distribution.items():
-        mass = float(value)
-        if not math.isfinite(mass) or mass < 0.0:
-            raise ChannelError(f"{what}[{key!r}] must be a finite non-negative mass, got {value!r}")
+    for key, raw in dist.items():
+        mass = finite_float(raw, f"{what}[{key!r}]")
+        if mass < 0.0:
+            raise ValidationError(f"{what}[{key!r}] must be >= 0")
         cleaned[str(key)] = mass
     total = math.fsum(cleaned.values())
     if total <= 0.0:
-        raise ChannelError(f"{what} must carry positive total mass")
-    return {key: mass / total for key, mass in cleaned.items()}
+        raise ValidationError(f"{what} must carry positive total mass")
+    return {k: v / total for k, v in cleaned.items()}
 
 
 def relative_entropy(p: Mapping[str, float], q: Mapping[str, float]) -> float:
-    """Kullback-Leibler divergence ``D(p || q)`` in nats."""
-    p_norm = _normalize(p, "p")
-    q_norm = _normalize(q, "q")
+    """Kullback-Leibler divergence D(p || q) in nats."""
+    pn = normalize_distribution(p, "p")
+    qn = normalize_distribution(q, "q")
     terms: List[float] = []
-    for key, p_mass in p_norm.items():
-        if p_mass == 0.0:
+    for k, pm in pn.items():
+        if pm == 0.0:
             continue
-        q_mass = q_norm.get(key, 0.0)
-        if q_mass <= 0.0:
-            # p assigns mass where q assigns none: the divergence is infinite.
+        qm = qn.get(k, 0.0)
+        if qm <= 0.0:
             return math.inf
-        terms.append(p_mass * math.log(p_mass / q_mass))
+        terms.append(pm * math.log(pm / qm))
     return max(0.0, math.fsum(terms))
 
 
-def relative_entropy_bits(p: Mapping[str, float], q: Mapping[str, float]) -> float:
-    """Kullback-Leibler divergence ``D(p || q)`` in bits."""
-    return relative_entropy(p, q) * NAT_TO_BIT
-
-
-def shannon_entropy(p: Mapping[str, float]) -> float:
-    """Shannon entropy in nats."""
-    return -math.fsum(mass * math.log(mass) for mass in _normalize(p, "p").values() if mass > 0.0)
+def total_variation(row_a: Mapping[str, float], row_b: Mapping[str, float]) -> float:
+    """Exact Total Variation distance 0.5 * sum_s |P(s|a) - P(s|b)|."""
+    signals = set(row_a) | set(row_b)
+    return 0.5 * math.fsum(abs(row_a.get(s, 0.0) - row_b.get(s, 0.0)) for s in signals)
 
 
 @dataclass(frozen=True)
-class ObservationChannel:
-    """Row-stochastic map ``M[world][signal] = P(signal | world)``."""
+class CompiledChannel:
+    """Validated row-stochastic matrix compiled from a Channel primitive."""
 
-    id: str
+    channel: Channel
     matrix: Mapping[str, Mapping[str, float]]
-    description: str = ""
-    cost: float = 0.0
+    signals: Tuple[str, ...]
 
-    def __post_init__(self) -> None:
-        if not self.matrix:
-            raise ChannelError("channel matrix must contain at least one world")
-        if not math.isfinite(self.cost) or self.cost < 0.0:
-            raise ChannelError("channel cost must be finite and non-negative")
-        rows: Dict[str, Dict[str, float]] = {}
-        signals = set()
-        for world, row in self.matrix.items():
-            if not row:
-                raise ChannelError(f"world {world!r} has no signal row")
-            clean: Dict[str, float] = {}
-            for signal, probability in row.items():
-                value = float(probability)
-                if not math.isfinite(value) or value < 0.0:
-                    raise ChannelError(
-                        f"P({signal!r} | {world!r}) must be finite and non-negative, "
-                        f"got {probability!r}"
-                    )
-                clean[str(signal)] = value
-                signals.add(str(signal))
-            total = math.fsum(clean.values())
-            if abs(total - 1.0) > 1e-9:
-                raise ChannelError(f"row {world!r} is not stochastic: sums to {total!r}")
-            rows[str(world)] = {key: value / total for key, value in clean.items()}
-        object.__setattr__(self, "matrix", rows)
-        object.__setattr__(self, "signals", tuple(sorted(signals)))
-
-    @property
-    def worlds(self) -> Tuple[str, ...]:
-        return tuple(sorted(self.matrix))
-
-    def push_forward(self, distribution: Mapping[str, float]) -> Dict[str, float]:
-        """Apply the channel to a world distribution, returning the signal law."""
-        source = _normalize(distribution, "distribution")
-        out: Dict[str, float] = {signal: 0.0 for signal in self.signals}
-        for world, mass in source.items():
+    def push_forward(self, dist: Mapping[str, float]) -> Dict[str, float]:
+        src = normalize_distribution(dist, "distribution")
+        out: Dict[str, float] = {s: 0.0 for s in self.signals}
+        for wid, mass in src.items():
             if mass == 0.0:
                 continue
-            if world not in self.matrix:
-                raise ChannelError(
-                    f"distribution names world {world!r} absent from channel {self.id!r}"
-                )
-            for signal, probability in self.matrix[world].items():
-                out[signal] += mass * probability
-        return _normalize(out, "pushed-forward signal law")
+            if wid not in self.matrix:
+                raise ValidationError(f"world {wid!r} missing from channel {self.channel.id!r}")
+            for sig, prob in self.matrix[wid].items():
+                out[sig] += mass * prob
+        return normalize_distribution(out, "signal_law")
 
-    def signal_support(self, worlds: Iterable[str]) -> Tuple[str, ...]:
-        """Signals reachable with positive probability from any of ``worlds``."""
-        reachable = set()
-        for world in worlds:
-            if world not in self.matrix:
-                raise ChannelError(f"unknown world {world!r} for channel {self.id!r}")
-            reachable.update(signal for signal, p in self.matrix[world].items() if p > 0.0)
-        return tuple(sorted(reachable))
-
-    def possible_worlds(self, signals: Sequence[str]) -> Tuple[str, ...]:
-        """Worlds that could have produced any of the observed ``signals``."""
-        observed = set(signals)
-        return tuple(
-            sorted(
-                world
-                for world, row in self.matrix.items()
-                if any(p > 0.0 for signal, p in row.items() if signal in observed)
+    def posterior(self, prior: Mapping[str, float], signal: str) -> Dict[str, float]:
+        if signal not in self.signals:
+            raise ValidationError(
+                f"unknown signal {signal!r} for channel {self.channel.id!r}; "
+                f"valid signals: {list(self.signals)}"
             )
-        )
+        unnorm = {wid: prior[wid] * self.matrix[wid].get(signal, 0.0) for wid in prior}
+        denom = math.fsum(unnorm.values())
+        if denom <= 0.0:
+            raise EvidenceContradictionError(
+                f"contradictory observation: signal {signal!r} from channel "
+                f"{self.channel.id!r} has zero likelihood under current prior"
+            )
+        return {wid: val / denom for wid, val in unnorm.items()}
 
-    def to_dict(self) -> Dict[str, object]:
-        return {
-            "id": self.id,
-            "description": self.description,
-            "cost": self.cost,
-            "signals": list(self.signals),
-            "matrix": {world: dict(row) for world, row in sorted(self.matrix.items())},
-        }
-
-
-@dataclass(frozen=True)
-class ChannelProjection:
-    """How much distinguishability survives the observation bottleneck."""
-
-    channel_id: str
-    full_kl_nats: float
-    visible_kl_nats: float
-    hidden_residual_nats: float
-    information_retention_ratio: float
-    data_processing_inequality_holds: bool
-    full_kl_bits: float
-    visible_kl_bits: float
-
-    def to_dict(self) -> Dict[str, object]:
-        return {
-            "channel_id": self.channel_id,
-            "full_kl_nats": self.full_kl_nats,
-            "visible_kl_nats": self.visible_kl_nats,
-            "hidden_residual_nats": self.hidden_residual_nats,
-            "information_retention_ratio": self.information_retention_ratio,
-            "data_processing_inequality_holds": self.data_processing_inequality_holds,
-            "full_kl_bits": self.full_kl_bits,
-            "visible_kl_bits": self.visible_kl_bits,
-        }
+    def signal_law_and_posteriors(
+        self, prior: Mapping[str, float]
+    ) -> List[Tuple[str, float, Dict[str, float]]]:
+        rows: List[Tuple[str, float, Dict[str, float]]] = []
+        for sig in self.signals:
+            unnorm = {wid: prior[wid] * self.matrix[wid].get(sig, 0.0) for wid in prior}
+            p_sig = math.fsum(unnorm.values())
+            if p_sig <= 0.0:
+                continue
+            rows.append((sig, p_sig, {wid: v / p_sig for wid, v in unnorm.items()}))
+        return rows
 
 
-def channel_projection(
+def compile_channel(channel: Channel, worlds: Sequence[World]) -> CompiledChannel:
+    """Compile blind / named-partition / accuracy / matrix channel onto worlds."""
+    wids = [w.id for w in worlds]
+    wset = set(wids)
+    obs = channel.observes
+    mode = str(obs["mode"])
+    raw_matrix: Dict[str, Dict[str, float]] = {}
+
+    if mode == "blind":
+        sig = str(obs.get("signal", "unresolved")).strip() or "unresolved"
+        raw_matrix = {wid: {sig: 1.0} for wid in wids}
+    elif mode == "partition":
+        groups = obs.get("groups")
+        if not isinstance(groups, Mapping) or not groups:
+            raise ValidationError(
+                f"channel {channel.id!r}: partition requires explicit named mapping "
+                "'groups': {signal_label: [world_ids]}"
+            )
+        assigned: Dict[str, str] = {}
+        for label, members in groups.items():
+            sig_label = str(label).strip()
+            if not sig_label:
+                raise ValidationError(f"channel {channel.id!r}: partition label must be non-empty")
+            if not isinstance(members, (list, tuple)) or not members:
+                raise ValidationError(
+                    f"channel {channel.id!r}: partition group {sig_label!r} must be non-empty"
+                )
+            for member in members:
+                wid = str(member)
+                if wid not in wset:
+                    raise ValidationError(
+                        f"channel {channel.id!r}: unknown world {wid!r} in group {sig_label!r}"
+                    )
+                if wid in assigned:
+                    raise ValidationError(
+                        f"channel {channel.id!r}: world {wid!r} is in multiple partition groups"
+                    )
+                assigned[wid] = sig_label
+        missing = sorted(wset - set(assigned))
+        if missing:
+            raise ValidationError(f"channel {channel.id!r}: partition omits worlds {missing}")
+        raw_matrix = {wid: {assigned[wid]: 1.0} for wid in wids}
+    elif mode == "accuracy":
+        acc = finite_float(obs.get("value"), f"channel {channel.id!r} accuracy.value")
+        if not (0.0 <= acc <= 1.0):
+            raise ValidationError(f"channel {channel.id!r}: accuracy must be in [0, 1]")
+        if len(wids) == 1:
+            raw_matrix = {wids[0]: {wids[0]: 1.0}}
+        else:
+            off = (1.0 - acc) / (len(wids) - 1)
+            raw_matrix = {
+                wid: {other: (acc if other == wid else off) for other in wids} for wid in wids
+            }
+    elif mode == "matrix":
+        mat = obs.get("matrix")
+        if not isinstance(mat, Mapping) or not mat:
+            raise ValidationError(f"channel {channel.id!r}: matrix mode requires 'matrix' object")
+        missing = [wid for wid in wids if wid not in mat]
+        if missing:
+            raise ValidationError(f"channel {channel.id!r}: matrix omits worlds {missing}")
+        unknown = sorted(str(wid) for wid in mat if wid not in wset)
+        if unknown:
+            raise ValidationError(f"channel {channel.id!r}: matrix has unknown worlds {unknown}")
+        for wid in wids:
+            row = mat[wid]
+            if not isinstance(row, Mapping) or not row:
+                raise ValidationError(f"channel {channel.id!r}: world {wid!r} has empty signal row")
+            clean: Dict[str, float] = {}
+            for sig, p_raw in row.items():
+                val = finite_float(p_raw, f"P({sig!r}|{wid!r})")
+                if val < 0.0:
+                    raise ValidationError(f"channel {channel.id!r}: negative probability")
+                clean[str(sig)] = val
+            total = math.fsum(clean.values())
+            if abs(total - 1.0) > _STOCHASTIC_TOL:
+                raise ValidationError(
+                    f"channel {channel.id!r}: row {wid!r} sums to {total!r}, expected 1.0"
+                )
+            raw_matrix[wid] = {k: v / total for k, v in clean.items()}
+    else:
+        raise ValidationError(f"unsupported channel mode {mode!r}")
+
+    signals = tuple(sorted({s for row in raw_matrix.values() for s in row}))
+    return CompiledChannel(channel=channel, matrix=raw_matrix, signals=signals)
+
+
+def dpi_projection(
     p: Mapping[str, float],
     q: Mapping[str, float],
-    channel: ObservationChannel,
+    compiled: CompiledChannel,
     *,
-    tolerance: float = 1e-9,
-    impossible_kl_nats: float = 1e6,
-) -> ChannelProjection:
-    """Project two world distributions through ``channel`` and audit the DPI.
-
-    ``hidden_residual_nats`` is the distinguishability the channel destroys: how
-    much more informative a perfect observation would be. An infinite divergence
-    (disjoint support) is reported as ``impossible_kl_nats`` so that results stay
-    serializable; compare against that sentinel before trusting a value.
-    """
-    full = min(relative_entropy(p, q), impossible_kl_nats)
-    visible = min(
-        relative_entropy(channel.push_forward(p), channel.push_forward(q)), impossible_kl_nats
+    cap_nats: float = 1e6,
+) -> Dict[str, Any]:
+    """Audit the Data Processing Inequality D(Mp || Mq) <= D(p || q) in bits & nats."""
+    full_n = min(relative_entropy(p, q), cap_nats)
+    vis_n = min(
+        relative_entropy(compiled.push_forward(p), compiled.push_forward(q)),
+        cap_nats,
     )
-    residual = max(0.0, full - visible)
-    retention = 0.0 if full <= tolerance else min(1.0, visible / full)
-    return ChannelProjection(
-        channel_id=channel.id,
-        full_kl_nats=full,
-        visible_kl_nats=visible,
-        hidden_residual_nats=residual,
-        information_retention_ratio=retention,
-        data_processing_inequality_holds=visible <= full + tolerance,
-        full_kl_bits=full * NAT_TO_BIT,
-        visible_kl_bits=visible * NAT_TO_BIT,
-    )
+    hid_n = max(0.0, full_n - vis_n)
+    retention = 0.0 if full_n <= 1e-12 else min(1.0, vis_n / full_n)
+    return {
+        "channel_id": compiled.channel.id,
+        "full_kl_nats": round(full_n, 12),
+        "visible_kl_nats": round(vis_n, 12),
+        "hidden_nats": round(hid_n, 12),
+        "full_kl_bits": round(full_n * NAT_TO_BIT, 12),
+        "visible_kl_bits": round(vis_n * NAT_TO_BIT, 12),
+        "hidden_bits": round(hid_n * NAT_TO_BIT, 12),
+        "retention_ratio": round(retention, 12),
+        "dpi_holds": vis_n <= full_n + 1e-9,
+    }
 
 
-def blind_channel(
-    world_ids: Sequence[str],
-    *,
-    id: str = "blind",
-    description: str = "coarse disclosure that does not distinguish physical states",
-    cost: float = 0.0,
-    signal: str = "unresolved",
-) -> ObservationChannel:
-    """Build an uninformative F0 channel mapping every world to one signal."""
-    if not world_ids:
-        raise ChannelError("at least one world id is required")
-    return ObservationChannel(
-        id=id,
-        description=description,
-        cost=cost,
-        matrix={str(w): {signal: 1.0} for w in world_ids},
-    )
-
-
-def perfect_channel(
-    world_ids: Sequence[str],
-    *,
-    id: str = "perfect_observation",
-    description: str = "ideal noiseless measurement identifying every world",
-    cost: float = 0.0,
-) -> ObservationChannel:
-    """Build a noiseless identity channel over ``world_ids``."""
-    if not world_ids:
-        raise ChannelError("at least one world id is required")
-    return ObservationChannel(
-        id=id,
-        description=description,
-        cost=cost,
-        matrix={str(w): {str(w): 1.0} for w in world_ids},
-    )
-
-
-def binary_sensor_channel(
-    id: str,
-    positive_worlds: Sequence[str],
-    negative_worlds: Sequence[str],
-    *,
-    sensitivity: float,
-    specificity: float,
-    cost: float = 0.0,
-    description: str = "",
-    positive_signal: str = "positive",
-    negative_signal: str = "negative",
-) -> ObservationChannel:
-    """Build a binary inspection/assay channel from sensitivity and specificity."""
-    if not positive_worlds or not negative_worlds:
-        raise ChannelError("both positive_worlds and negative_worlds must be non-empty")
-    if set(positive_worlds) & set(negative_worlds):
-        raise ChannelError("positive_worlds and negative_worlds must be disjoint")
-    for label, rate in (("sensitivity", sensitivity), ("specificity", specificity)):
-        if not math.isfinite(rate) or rate < 0.0 or rate > 1.0:
-            raise ChannelError(f"{label} must be in [0, 1], got {rate!r}")
-    matrix: Dict[str, Dict[str, float]] = {}
-    for w in positive_worlds:
-        matrix[str(w)] = {positive_signal: sensitivity, negative_signal: 1.0 - sensitivity}
-    for w in negative_worlds:
-        matrix[str(w)] = {negative_signal: specificity, positive_signal: 1.0 - specificity}
-    return ObservationChannel(id=id, matrix=matrix, description=description, cost=cost)
+def apply_observations(
+    prior: Mapping[str, float],
+    observations: Sequence[Observation],
+    compiled_by_id: Mapping[str, CompiledChannel],
+) -> Tuple[Dict[str, float], List[Dict[str, Any]]]:
+    """Sequentially update world probabilities by exact Bayes rule."""
+    current = dict(prior)
+    trace: List[Dict[str, Any]] = []
+    for obs in observations:
+        if obs.channel_id not in compiled_by_id:
+            raise ValidationError(f"observation references unknown channel {obs.channel_id!r}")
+        comp = compiled_by_id[obs.channel_id]
+        p_sig = math.fsum(current[w] * comp.matrix[w].get(obs.signal, 0.0) for w in current)
+        updated = comp.posterior(current, obs.signal)
+        trace.append(
+            {
+                "channel_id": obs.channel_id,
+                "signal": obs.signal,
+                "signal_probability": round(p_sig, 12),
+                "posterior": {k: round(v, 12) for k, v in sorted(updated.items())},
+            }
+        )
+        current = updated
+    return current, trace

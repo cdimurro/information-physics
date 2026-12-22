@@ -64,6 +64,20 @@ def sha256_hexdigest(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def portable_numbers(value: Any) -> Any:
+    """Recursively write whole floats as ints, so a JSON client cannot change a digest.
+
+    JavaScript re-serializes ``1.0`` as ``1``, which Python would then hash differently.
+    """
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, dict):
+        return {key: portable_numbers(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [portable_numbers(item) for item in value]
+    return value
+
+
 def round_floats(value: Any, digits: int = 12) -> Any:
     """Recursively round floats so digests survive last-bit arithmetic drift."""
     if isinstance(value, float):

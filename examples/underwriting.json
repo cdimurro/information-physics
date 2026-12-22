@@ -1,0 +1,126 @@
+{
+  "actions": [
+    {
+      "capital": 0.0,
+      "id": "decline_loan",
+      "is_baseline": true,
+      "label": "Decline facility (baseline)",
+      "outcomes_by_world": {
+        "impaired_collateral": [],
+        "sound_collateral": []
+      }
+    },
+    {
+      "capital": 1000000.0,
+      "id": "fund_senior_loan",
+      "label": "Fund $1M senior secured facility",
+      "outcomes_by_world": {
+        "impaired_collateral": [
+          {
+            "capture": {
+              "amount": 650000.0,
+              "currency": "USD",
+              "mechanism": "recovery_value"
+            },
+            "kind": "change",
+            "limits": {
+              "dscr_covenant": "breach"
+            },
+            "party": "lender"
+          },
+          {
+            "kind": "change",
+            "party": "local_workforce",
+            "real": [
+              {
+                "amount": 10,
+                "direction": "higher_is_better",
+                "fidelity": "F1",
+                "metric": "jobs_retained",
+                "unit": "FTE"
+              }
+            ]
+          }
+        ],
+        "sound_collateral": [
+          {
+            "capture": {
+              "amount": 1240000.0,
+              "currency": "USD",
+              "mechanism": "principal_and_interest"
+            },
+            "kind": "change",
+            "limits": {
+              "dscr_covenant": "pass"
+            },
+            "party": "lender"
+          },
+          {
+            "kind": "change",
+            "party": "local_workforce",
+            "real": [
+              {
+                "amount": 85,
+                "direction": "higher_is_better",
+                "fidelity": "F2",
+                "metric": "jobs_retained",
+                "unit": "FTE"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "candidate_channels": [
+    {
+      "cost": {
+        "amount": 25000,
+        "currency": "USD"
+      },
+      "id": "independent_engineering_audit",
+      "kind": "candidate",
+      "label": "Independent site & collateral engineering audit",
+      "observes": {
+        "groups": {
+          "audit_clear": [
+            "sound_collateral"
+          ],
+          "audit_red_flag": [
+            "impaired_collateral"
+          ]
+        },
+        "mode": "partition"
+      }
+    }
+  ],
+  "case_limits": {
+    "environmental_clearance": "pass"
+  },
+  "currency": "USD",
+  "current_channel": {
+    "id": "borrower_summary",
+    "kind": "current",
+    "observes": {
+      "mode": "blind"
+    }
+  },
+  "decision_party": "lender",
+  "horizon": "3y",
+  "id": "underwriting-industrial-loan",
+  "title": "Industrial Facility Underwriting under Unverified Collateral",
+  "worlds": [
+    {
+      "fidelity": "F0",
+      "id": "impaired_collateral",
+      "label": "Deferred maintenance & hidden liability",
+      "probability": 0.35
+    },
+    {
+      "fidelity": "F0",
+      "id": "sound_collateral",
+      "label": "Sound collateral & verified cashflow",
+      "probability": 0.65
+    }
+  ]
+}

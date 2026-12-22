@@ -2,19 +2,19 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.cdimurro/information-physics",
   "title": "Information Physics",
-  "description": "Physical-economic decision engine: act_now vs check_first playbooks, MCKP capital allocation & VoI.",
+  "description": "Evidence auditing, Two-Ledger real-value accounting, capture-gap integrity, and capital-commitment decisions.",
   "repository": {
     "url": "https://github.com/cdimurro/information-physics",
     "source": "github"
   },
   "websiteUrl": "https://exergyfactor.com",
-  "version": "0.4.1",
+  "version": "1.1.0",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "information-physics",
-      "version": "0.4.1",
+      "version": "1.1.0",
       "runtimeHint": "uvx",
       "packageArguments": [
         {

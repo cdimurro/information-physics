@@ -1,39 +1,62 @@
 # Worked Examples
 
-All seven bundled cases are illustrative teaching cases with round, invented
-numbers (not empirical measurements, live market quotes, or investment advice).
-
-Run any case from the CLI:
+The four bundled examples use invented round numbers. They are not measurements,
+market quotes, or investment advice.
 
 ```bash
-information-physics examples <case_id>
-information-physics examples <case_id> --json | information-physics report --input - --format html --output memo.html
+information-physics examples                     # list them
+information-physics examples --run underwriting  # full JSON result
+information-physics evaluate examples/underwriting.json
+information-physics allocate examples/fund_portfolio.json
+information-physics gap examples/capture_gap.json
+information-physics evaluate examples/exergy_retrofit.json
 ```
 
-## 1. `industrial_heat_pump_matching` (Industrial Energy Telemetry)
-- **Bottleneck**: An `F0` steam record omits header temperature (`temperature_basis = "not_stated"`).
-- **Insight**: Missing temperature is unidentified, not a cold stream. A calibrated thermocouple on the steam header unlocks exergy-matched heat-pump capex with positive net `MWh_ex` and `MJ/K` Value of Information.
+## `underwriting`: a loan with unverified collateral
 
-## 2. `data_center_cooling_telemetry` (Data-Center Cooling Telemetry)
-- **Bottleneck**: Facility utility bills (`F0`) hide cooling return-water temperature and localized rack hotspots that breach ASHRAE thermal limits.
-- **Insight**: A `$6,500` return-header RTD sensor array clears the ASHRAE thermal guardrail, avoids hundreds of `MWh_ex/yr` of cooling waste, and outperforms a `$48,000` thermal CFD study on net dollar VoI. Includes full `measurement_economics` output and multi-party accounts (data-center operator + district-heat partner).
+A lender can fund a $1,000,000 facility or decline it. With 35% probability the
+collateral is impaired, and in that world the debt-service covenant is breached.
 
-## 3. `copper_circularity` (Material Feedstock Assay)
-- **Bottleneck**: Visual sorting pools high-grade e-waste concentrate with uneconomic dilute tailings.
-- **Insight**: Inline copper assay telemetry unlocks secondary material recovery with high avoided exergy destruction (`MWh_ex`) and entropy (`MJ/K`).
+- The lender cannot fund on current evidence, because the covenant fails in a
+  possible world.
+- A $25,000 engineering audit comes first. If it is clear (65%), fund. If it
+  raises a red flag (35%), decline.
+- Expected net value with the audit is $131,000. The audit would be worth buying
+  at any price below $156,000.
 
-## 4. `commodity_grade_pricing` (Physical Commodity Assay)
-- **Bottleneck**: Pricing a physical concentrate lot on aggregate tonnage (`F0`) pools profitable lots with off-spec impurity-penalty material.
-- **Insight**: A `$4,500` inline XRF + moisture assay isolates off-spec lots before smelter intake and captures almost all available Value of Information at a fraction of a `$28,000` referee lab assay.
+## `capture-gap`: watershed restoration claims
 
-## 5. `facility_acquisition_diligence` (Real-Asset Diligence)
-- **Bottleneck**: A seller pro forma hides roof condition under a hard `1.25x` lender DSCR covenant.
-- **Insight**: A free flood insurance re-quote has `EVSI = 0` for the decisive covenant state; an `$8,500` engineering roof core survey resolves the covenant and delivers the highest net Value of Information.
+- Captured value is $180,000 to $220,000. Attributed value is $410,000 to
+  $520,000. The result is `under_captured`, with a gap of -$340,000 to
+  -$190,000.
+- Two parties claim 11,800 tCO2e in total, against a consequence of 9,500 to
+  10,500 tCO2e. The claims are `overissued` by 1,300 to 2,300 tCO2e.
 
-## 6. `wetland_preservation` (Non-Compensatory Guardrail)
-- **Bottleneck**: Coarse satellite thumbnails cannot verify whether minimum environmental flow holds.
-- **Insight**: Financial cash flow from drainage cannot compensate a breached physical/ecological guardrail (`admissible = False`).
+## `fund-portfolio`: four projects, a $100,000 budget, at most two
 
-## 7. `open_science_option` (Research Measurement Option)
-- **Bottleneck**: A single paper gives noisy signal on reproducibility.
-- **Insight**: Small private cash capture belongs to one party while large resilience optionality belongs to society; keeping party accounts separate prevents misallocation.
+- Picking by return ratio funds one $60,000 project and nets $69,000.
+- The exact allocator funds two $50,000 projects and nets $110,000, which is
+  $41,000 more.
+- A fourth project has an unverified permit. It is set aside however large its
+  return.
+
+## `exergy-retrofit`: kiln exhaust with no recorded temperature
+
+The ledger record has 12,000 MWh of thermal energy and no source temperature. The
+bridge screens it at 150, 300, and 600 C with 40% recovery and a 250 C
+feasibility cutoff. Those are bridge assumptions, not data from the record, and
+the decision record lists them.
+
+- The $180,000 heat recovery unit cannot be installed blind, because it is
+  infeasible at 150 C.
+- A $10,000 temperature audit comes first. At 150 C, wait. At 300 or 600 C,
+  install.
+- Expected net value with the audit is about $45,224.
+
+## Keep a record
+
+```bash
+information-physics seal --kind evaluate_case examples/underwriting.json --out underwriting.passport.json
+information-physics verify underwriting.passport.json
+information-physics report underwriting.passport.json --format html --out memo.html
+```

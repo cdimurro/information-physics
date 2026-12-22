@@ -1,214 +1,226 @@
-"""Interop bridge to the Exergy Lab stack.
+"""Companion bridge to the Exergy Lab stack (Layers 2-4 -> Layer 5 v1.1 primitives).
 
-Exergy is the physical currency of the wider stack; this module converts an
-Exergy Match or a ledger record into Information-Capital objects, and prices
-what a better sensor would be worth in avoided exergy destruction.
-
-``F0`` is treated as an *unidentified* channel, never as a zero: a source that
-does not state a temperature has not told us the temperature is cold.
+All thermodynamic helpers (T0 = 20.0 C, MWh_ex, MJ/K) live strictly here and in
+``_exergy_math.py`` / ``_exergy_cases.py``, keeping core v1.1 primitives completely
+domain-agnostic. ``F0`` states are preserved honestly as ``{"mode": "blind"}`` channels.
 """
 
 from __future__ import annotations
 
-import math
-from dataclasses import dataclass
-from typing import Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
-from .accounts import RealValueAccount, build_real_value_account
-from .channels import ChannelProjection, ObservationChannel, channel_projection
-from .exergy_voi import SINK_K_OFFSET, entropy_from_exergy
-from .identification import IdentificationResult, WorldState, evaluate_channel_identification
+from ._exergy_cases import (
+    BridgeError,
+    exergy_measurement_case,
+    exergy_real_entries,
+    from_imperative_result,
+    req_num,
+)
+from ._exergy_math import (
+    CANONICAL_SINK_C,
+    SINK_K_OFFSET,
+    breakeven_exergy_price,
+    carnot_factor,
+    entropy_from_exergy,
+    exergy_cost_from_currency,
+)
+from .model import CaptureSpec, Quantity, RealEntry, ValueVector, normalize_limit_status
+
+__all__ = [
+    "BridgeError",
+    "CANONICAL_SINK_C",
+    "SINK_K_OFFSET",
+    "breakeven_exergy_price",
+    "carnot_factor",
+    "entropy_from_exergy",
+    "exergy_cost_from_currency",
+    "exergy_measurement_case",
+    "from_exergy_ledger_record",
+    "from_exergy_match",
+    "from_imperative_result",
+]
 
 
-class BridgeError(ValueError):
-    """Raised when an upstream Exergy Lab payload lacks required structure."""
-
-
-def _number(payload: Mapping[str, object], key: str, default: Optional[float] = None) -> float:
-    value = payload.get(key, default)
-    if value is None:
-        raise BridgeError(f"missing numeric field {key!r}")
-    number = float(value)  # type: ignore[arg-type]
-    if not math.isfinite(number):
-        raise BridgeError(f"field {key!r} must be finite, got {value!r}")
-    return number
-
-
-def from_exergy_match(match: Mapping[str, object]) -> RealValueAccount:
-    """Convert an Exergy Match result into an ``intervention_change`` account."""
-    sink_c = _number(match, "sink_c", 20.0)
+def from_exergy_match(match: Mapping[str, Any]) -> ValueVector:
+    """Convert an Exergy Match payload into a native-unit Two-Ledger ValueVector."""
+    sink_c = req_num(match, "sink_c", CANONICAL_SINK_C)
     avoided = match.get("exergy_destruction_avoided_mwh")
     if avoided is None and "exergy_destroyed_before_mwh" in match:
-        avoided = _number(match, "exergy_destroyed_before_mwh") - _number(
+        avoided = req_num(match, "exergy_destroyed_before_mwh") - req_num(
             match, "exergy_destroyed_after_mwh"
         )
     if avoided is None:
         raise BridgeError(
-            "match must provide exergy_destruction_avoided_mwh or before/after destruction"
+            "match must supply exergy_destruction_avoided_mwh or before/after destruction"
         )
     avoided_mwh = max(0.0, float(avoided))
-    entropy = entropy_from_exergy(avoided_mwh, sink_c)
-    source_fx = match.get("source_fx")
-    demand_fx = match.get("demand_fx")
-    notes = [f"canonical sink T0 = {sink_c} C"]
-    if source_fx is not None and demand_fx is not None:
-        notes.append(f"exergy matching source fx={source_fx} to demand fx={demand_fx}")
-    return build_real_value_account(
-        id=str(match.get("id", "exergy-match")),
-        label=str(match.get("label", "Exergy-matched intervention")),
-        account_type="intervention_change",
-        affected_party=str(match.get("affected_party", "biosphere_and_society")),
-        unit="MWh_ex",
-        fidelity_tier=str(match.get("fidelity_tier", "F2")),
-        dimensions={
-            "exergy_destruction_avoided_mwh_ex": avoided_mwh,
-            "entropy_avoided_mj_per_k": entropy,
-        },
-        protected_threshold_met=match.get("protected_threshold_met"),  # type: ignore[arg-type]
-        notes=notes,
+    ent = entropy_from_exergy(avoided_mwh, sink_c)
+    fidelity = str(match.get("fidelity_tier") or match.get("fidelity") or "F0")
+    party = str(match.get("affected_party") or match.get("party") or "biosphere_and_society")
+    currency = str(match.get("currency") or "USD")
+    capture: Optional[CaptureSpec] = None
+    if match.get("financial_savings_currency") is not None:
+        amt = req_num(match, "financial_savings_currency")
+        capture = CaptureSpec(
+            amount=Quantity(low=amt, high=amt, is_interval=False),
+            currency=currency,
+            mechanism="exergy_match_savings",
+        )
+    limits: Dict[str, str] = {}
+    if "protected_threshold_met" in match:
+        limits["protected_threshold"] = normalize_limit_status(
+            match["protected_threshold_met"], "protected_threshold"
+        )
+    notes = [f"canonical sink T0 = {sink_c:g} C"]
+    if match.get("source_fx") is not None and match.get("demand_fx") is not None:
+        notes.append(f"source fx={match['source_fx']} matched to demand fx={match['demand_fx']}")
+    return ValueVector(
+        party=party,
+        kind="change",
+        baseline=str(match.get("baseline") or "unmatched_status_quo"),
+        period=str(match.get("period") or "annual"),
+        capture=capture,
+        real=(
+            RealEntry(
+                "exergy_destruction_avoided",
+                Quantity(avoided_mwh, avoided_mwh, False),
+                "MWh_ex",
+                fidelity,
+                "higher_is_better",
+            ),
+            RealEntry(
+                "entropy_generation_avoided",
+                Quantity(ent, ent, False),
+                "MJ/K",
+                fidelity,
+                "higher_is_better",
+            ),
+        ),
+        limits=limits,
+        notes=tuple(notes),
     )
 
 
-def _bands(record: Mapping[str, object]) -> List[Tuple[str, float, float]]:
-    """Deterministic temperature bands, narrowed when the record states a range."""
-    low = record.get("source_c_min")
-    high = record.get("source_c_max")
-    if low is not None and high is not None and float(low) < float(high):
-        a, b = float(low), float(high)
-        mid = 0.5 * (a + b)
-        return [
-            (f"band_low_{a:g}C", a, mid),
-            (f"band_mid_{mid:g}C", mid, mid),
-            (f"band_high_{b:g}C", mid, b),
-        ]
-    source = record.get("source_c")
-    if source is not None:
-        value = float(source)
-        return [
-            (f"source_below_{value:g}C", value - 100.0, value - 50.0),
-            (f"source_at_{value:g}C", value, value),
-            (f"source_above_{value:g}C", value + 50.0, value + 100.0),
-        ]
-    return [("cold_150C", 150.0, 150.0), ("warm_300C", 300.0, 300.0), ("hot_600C", 600.0, 600.0)]
+_UNKNOWN_BANDS = [("cold_150C", 150.0), ("warm_300C", 300.0), ("hot_600C", 600.0)]
+_ENERGY_KEYS = ("thermal_energy_mwh", "energy_mwh", "exergy_destroyed_mwh")
 
 
-def _fx(temperature_c: float, sink_c: float) -> float:
-    """Carnot-limited heat exergy factor, clamped to the physical unit interval."""
-    t_k = temperature_c + SINK_K_OFFSET
-    sink_k = sink_c + SINK_K_OFFSET
-    if t_k <= 0.0:
-        return 0.0
-    return max(0.0, min(1.0, 1.0 - sink_k / t_k))
-
-
-@dataclass(frozen=True)
-class LedgerInterop:
-    """Ledger record mapped into an account, a channel and an identification."""
-
-    record_id: str
-    fidelity_tier: str
-    unidentified: bool
-    account: RealValueAccount
-    channel: ObservationChannel
-    projection: ChannelProjection
-    identification: IdentificationResult
-    measurement_recommendation: Dict[str, object]
-
-    def to_dict(self) -> Dict[str, object]:
-        return {
-            "record_id": self.record_id,
-            "fidelity_tier": self.fidelity_tier,
-            "unidentified": self.unidentified,
-            "account": self.account.to_dict(),
-            "channel": self.channel.to_dict(),
-            "projection": self.projection.to_dict(),
-            "identification": self.identification.to_dict(),
-            "measurement_recommendation": dict(self.measurement_recommendation),
-        }
+def _temp_bands(record: Mapping[str, Any]) -> Tuple[List[Tuple[str, float]], bool, str]:
+    """Candidate source temperatures, whether the record stated one, and the assumption made."""
+    lo, hi = record.get("source_c_min"), record.get("source_c_max")
+    src = record.get("source_c")
+    if record.get("temperature_basis") != "not_stated":
+        if lo is not None and hi is not None and float(lo) < float(hi):
+            a, b = float(lo), float(hi)
+            mid = 0.5 * (a + b)
+            bands = [(f"band_{a:g}C", a), (f"band_{mid:g}C", mid), (f"band_{b:g}C", b)]
+            return bands, True, f"Source temperature is one of {a:g}, {mid:g} or {b:g} C."
+        stated = next((t for t in (src, lo, hi) if t is not None), None)
+        if stated is not None:
+            v = float(stated)
+            if src is None:
+                note = f"Only one temperature bound was stated; screened at {v:g} C."
+                return [(f"at_{v:g}C", v)], True, note
+            bands = [(f"below_{v:g}C", v - 50.0), (f"at_{v:g}C", v), (f"above_{v:g}C", v + 50.0)]
+            return bands, True, f"Source temperature may differ from {v:g} C by 50 C."
+    note = "Source temperature not stated: screened across assumed 150, 300 and 600 C."
+    return list(_UNKNOWN_BANDS), False, note
 
 
 def from_exergy_ledger_record(
-    record: Mapping[str, object], *, sink_c: float = 20.0, demand_fx: float = 0.5
-) -> LedgerInterop:
-    """Ingest an energy, material or biosphere row, keeping ``F0`` unidentified."""
+    record: Mapping[str, Any],
+    *,
+    exergy_price_per_mwh: float,
+    retrofit_capital: float,
+    sensor_cost: float,
+    sink_c: float = CANONICAL_SINK_C,
+    currency: str = "USD",
+) -> Dict[str, Any]:
+    """Convert an Exergy Ledger record into a v1.1 Case, preserving F0 as a blind channel."""
     record_id = str(record.get("record_id") or record.get("source_id") or "ledger-record")
-    temperature_basis = str(record.get("temperature_basis", "stated"))
-    declared_tier = record.get("fidelity_tier")
-    fidelity = (
-        str(declared_tier)
-        if declared_tier
-        else ("F0" if temperature_basis == "not_stated" else "F2")
-    )
-    unidentified = fidelity == "F0" or temperature_basis == "not_stated"
-    bands = _bands(record)
-    worlds = [
-        WorldState(
-            id=name,
-            description=f"source temperature band around {temp:g} C",
-            value=_fx(temp, sink_c),
-            exergy_destroyed_mwh=float(record.get("exergy_destroyed_mwh", 0.0)),
-        )
-        for name, _low, temp in bands
+    energy = next((record[k] for k in _ENERGY_KEYS if record.get(k) is not None), None)
+    if energy is None:
+        raise BridgeError(f"record {record_id!r} has no energy value (one of {_ENERGY_KEYS})")
+    thermal_mwh = max(0.0, float(energy))
+    bands, has_temperature, temperature_note = _temp_bands(record)
+    # Without a stated temperature, the screened worlds are guesses, so stay blind.
+    fidelity = str(record.get("fidelity_tier") or "F1") if has_temperature else "F0"
+    is_f0 = fidelity == "F0"
+    assumptions = [
+        temperature_note,
+        "40% of the heat's exergy is recovered.",
+        "Heat recovery is feasible only at source temperatures of 250 C or more.",
+        "The temperature audit identifies the source temperature exactly.",
     ]
-    if unidentified:
-        matrix = {world.id: {"unresolved": 1.0} for world in worlds}
-        channel_id = f"{record_id}:F0-unresolved"
-        description = "F0 record: no measurement resolves the source state"
-    else:
-        matrix = {world.id: {world.id: 0.9, "unresolved": 0.1} for world in worlds}
-        channel_id = f"{record_id}:declared"
-        description = "declared record: signal resolves the band with 0.9 confidence"
-    channel = ObservationChannel(id=channel_id, matrix=matrix, description=description)
-    prior = {world.id: 1.0 / len(worlds) for world in worlds}
-    target = max(worlds, key=lambda w: w.value).id
-    projection = channel_projection(prior, {target: 1.0}, channel)
-    identification = evaluate_channel_identification(
-        claim="source quality is identified well enough for exergy matching",
-        threshold=demand_fx,
-        worlds=worlds,
-        channels=[
-            channel,
-            ObservationChannel(id="perfect", matrix={w.id: {w.id: 1.0} for w in worlds}),
+    if not is_f0:
+        assumptions.append("The current record identifies the temperature with 90% accuracy.")
+
+    worlds = [
+        {
+            "id": wid,
+            "label": f"Source temperature around {temp_c:g} C",
+            "fidelity": fidelity,
+            "facts": {"source_c": temp_c, "carnot_fx": round(carnot_factor(temp_c, sink_c), 6)},
+        }
+        for wid, temp_c in bands
+    ]
+    current_channel: Dict[str, Any] = (
+        {"id": f"{record_id}:F0_blind", "kind": "current", "observes": {"mode": "blind"}}
+        if is_f0
+        else {
+            "id": f"{record_id}:declared",
+            "kind": "current",
+            "observes": {"mode": "accuracy", "value": 0.9},
+        }
+    )
+    outcomes: Dict[str, List[Dict[str, Any]]] = {}
+    for wid, temp_c in bands:
+        avoided_ex = thermal_mwh * carnot_factor(temp_c, sink_c) * 0.4
+        outcomes[wid] = [
+            {
+                "party": "facility_operator",
+                "kind": "change",
+                "period": "project",
+                "capture": {
+                    "amount": round(avoided_ex * exergy_price_per_mwh, 6),
+                    "currency": currency,
+                    "mechanism": "exergy_recovery_savings",
+                },
+                "real": exergy_real_entries(avoided_ex, sink_c, fidelity),
+                "limits": {"thermal_pinch_feasible": "pass" if temp_c >= 250.0 else "breach"},
+            }
+        ]
+    return {
+        "id": f"exergy:{record_id}",
+        "title": f"Exergy Ledger Screening ({record_id})",
+        "currency": currency,
+        "horizon": "project",
+        "decision_party": "facility_operator",
+        "assumptions": assumptions,
+        "worlds": worlds,
+        "current_channel": current_channel,
+        "candidate_channels": [
+            {
+                "id": "thermocouple_audit",
+                "label": "Direct temperature & flow audit",
+                "kind": "candidate",
+                "cost": {"amount": sensor_cost, "currency": currency},
+                "observes": {"mode": "partition", "groups": {wid: [wid] for wid, _ in bands}},
+            }
         ],
-        current_channel_id=channel.id,
-    )
-    if unidentified:
-        recommendation: Dict[str, object] = {
-            "action": "measure_source_state",
-            "target": "source temperature, phase or ore grade",
-            "reason": "F0: the source states no physical state, so no channel identifies it",
-            "expected_information_gain_nats": projection.hidden_residual_nats,
-            "priority": "high" if record.get("exergy_destroyed_mwh") else "medium",
-        }
-    else:
-        recommendation = {
-            "action": "none",
-            "target": "",
-            "reason": "declared physical state already supports identification",
-            "expected_information_gain_nats": projection.hidden_residual_nats,
-            "priority": "low",
-        }
-    account = build_real_value_account(
-        id=f"{record_id}:ledger",
-        label=f"Ledger record {record_id}",
-        account_type="asset_state",
-        affected_party=str(record.get("affected_party", "physical_economy")),
-        unit=str(record.get("unit", "MWh")),
-        fidelity_tier=fidelity,
-        dimensions={
-            "exergy_capacity_mwh_ex": float(record.get("accessible_exergy_mwh", 0.0)),
-            "material_circularity_mwh_ex": float(record.get("material_circularity_mwh", 0.0)),
-        },
-        protected_threshold_met=record.get("protected_threshold_met"),  # type: ignore[arg-type]
-        notes=[f"temperature_basis={temperature_basis}"],
-    )
-    return LedgerInterop(
-        record_id=record_id,
-        fidelity_tier=fidelity,
-        unidentified=unidentified,
-        account=account,
-        channel=channel,
-        projection=projection,
-        identification=identification,
-        measurement_recommendation=recommendation,
-    )
+        "actions": [
+            {
+                "id": "wait_baseline",
+                "label": "Do not retrofit yet",
+                "is_baseline": True,
+                "capital": 0.0,
+                "outcomes_by_world": {wid: [] for wid, _ in bands},
+            },
+            {
+                "id": "install_heat_recovery",
+                "label": "Install waste-heat recovery unit",
+                "capital": retrofit_capital,
+                "outcomes_by_world": outcomes,
+            },
+        ],
+    }

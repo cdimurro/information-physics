@@ -1,4 +1,4 @@
-"""Zero-dependency JSON-RPC MCP server exposing Information Physics as agent tools."""
+"""Zero-dependency JSON-RPC MCP server exposing the 6 curated v1.1 Information Physics tools."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from ._mcp_fallback import (
     serve_stdio,
 )
 from ._mcp_handlers import HANDLERS
-from ._mcp_outputs import OUTPUT_SCHEMAS
-from .accounts import ACCOUNT_TYPES, FIDELITY_TIERS, VALUE_DIMENSIONS
+from ._schemas_outputs import OUTPUT_SCHEMAS
+from .model import FIDELITY_TIERS, LIMIT_STATUSES, VECTOR_KINDS
 from .schemas import TOOL_SCHEMAS
 
 SERVER_NAME = "information-physics"
@@ -28,23 +28,23 @@ READ_ONLY_ANNOTATIONS: Dict[str, bool] = {
     "openWorldHint": False,
 }
 SERVER_INSTRUCTIONS = (
-    "Information Physics is the real-world Economic and Decision Engine (Layer 5 of Exergy Lab), "
-    "built to pair with Layers 2-4 (quantity-and-quality, exergy-ledger, exergy-imperative) or "
-    "any external physical/financial simulator. START HERE with the two primary decision tools: "
-    "(1) `evaluate_decision_policy` takes competing real-world actions/interventions, uncertain "
-    "physical/economic worlds, named non-compensatory guardrails, and optional checks, and returns "
-    "ONE clear verdict (`act_now`, `check_first` with an exact signal-by-signal contingency "
-    "playbook, `do_not_act`, or `blocked_by_guardrail`); "
-    "(2) `allocate_decision_portfolio` allocates a real capital budget and project cap across "
-    "multiple competing decisions (mixing `act_now` tiers and `check_first` playbooks) via an "
-    "exact Multiple-Choice Knapsack solver while quarantining guardrail-blocked projects. "
-    "Show the decision_record.display verbatim before any explanation. Preserve each "
-    "independent requirement across follow-ups; passing one or seeing a favorable inspection "
-    "cannot clear another. A missing decision record does not support an action recommendation. "
-    "Supporting primitives (`price_measurement`, `rank_measurement_portfolio`, "
-    "`evaluate_resource_bounded_identifiability`, `evaluate_channel_identification`, "
-    "`compute_channel_projection`, `build_real_value_account`, `export_value_case`, "
-    "`verify_value_case`) cover Measurement Economics, VoI, DPI, and SHA-256 passports."
+    "Information Physics v1.1 is a zero-dependency engine for Evidence Auditing, "
+    "Two-Ledger Real-Value Accounting, Capture-Gap Integrity, and Capital-Commitment Decisions "
+    "(and Layer 5 of the Exergy Lab stack). It exposes 6 curated read-only tools: "
+    "(1) `audit_evidence` audits channel blindness, DPI bits, claim identification, and "
+    "Resource-Bounded Identifiability (B*); "
+    "(2) `evaluate_case` runs the unified Bayesian commitment gate (`commit_now`, "
+    "`upgrade_channel`, `do_not_commit`, `blocked_by_limit`, `indeterminate_interval`) with "
+    "non-compensatory limits, Two-Ledger per-party accounts, follow-up `observations` & "
+    "`limit_verifications`, and mandatory `decision_record.display`; "
+    "(3) `allocate_portfolio` allocates constrained capital across competing Cases via exact "
+    "Branch-and-Bound MCKP (with optional `max_projects`, `expected`/`worst_case_peak`, and "
+    "multi-period `periods`) while quarantining limit-blocked cases; "
+    "(4) `audit_capture_gap` computes conservative interval Capture Gap with comparability "
+    "blockers and Attribution Closure (overissuance audit); "
+    "(5) `seal_passport` and (6) `verify_passport` seal and independently re-execute canonical "
+    "v2 SHA-256 passports. Always show `decision_record.display` verbatim before any explanation. "
+    "Never invent probabilities, prices, or clearances; treat results as screening, not authority."
 )
 
 
@@ -59,64 +59,46 @@ def _tool_spec(name: str, description: str) -> Dict[str, Any]:
 
 TOOLS: List[Dict[str, Any]] = [
     _tool_spec(
-        "evaluate_decision_policy",
-        "PRIMARY DECISION ENGINE: Given competing real-world actions, predicted outcomes across "
-        "uncertain worlds (in currency and MWh_ex), named non-compensatory guardrails, and "
-        "optional checks, return ACT_NOW, CHECK_FIRST (with exact signal-by-signal action "
-        "playbook), DO_NOT_ACT, or BLOCKED_BY_GUARDRAIL before committing capital. "
-        "Set unresolved permit or safety approval to null in case_guardrails. "
-        "An imperfect inspection is not approval. "
-        "Do not invent probabilities, costs, or payoff estimates as facts; report "
-        "missing evidence and treat the result as screening, not clearance.",
+        "audit_evidence",
+        "Audit channel blindness (completely_hidden_pairs with TV==0 and "
+        "insufficiently_separated_pairs), DPI visible/hidden bits, claim identification under "
+        "partial observation, and Resource-Bounded Identifiability (B* compute ladder).",
     ),
     _tool_spec(
-        "allocate_decision_portfolio",
-        "PRIMARY CAPITAL ALLOCATOR: Allocate a real capital budget and optional max_projects cap "
-        "across multiple competing multi-action and check-first decisions via exact MCKP while "
-        "quarantining guardrail-blocked projects. Include unresolved approvals in each "
-        "project's case_guardrails with null values. Inspection signals do not waive "
-        "those requirements. This is screening, not clearance.",
+        "evaluate_case",
+        "PRIMARY DECISION GATE: Evaluate competing actions across uncertain worlds with "
+        "non-compensatory limits, optional per-limit breach policies (default 0.0), Two-Ledger "
+        "per-party accounts, optional follow-up observations and limit_verifications, and "
+        "candidate information channels. Returns commit_now, upgrade_channel (with signal "
+        "playbook), do_not_commit, blocked_by_limit, or indeterminate_interval plus verbatim "
+        "decision_record.display. Set unresolved approvals to 'unverified' (or null). Screening "
+        "only, not clearance.",
     ),
     _tool_spec(
-        "price_measurement",
-        "Quantify the cost of physical data blindness (MWh_ex, MJ/K, nats, and real money), "
-        "rank candidate sensors/meters/audits by net $ VoI, ROI, payback, and break-even "
-        "$/MWh_ex, and emit non-compensatory status-quo vs. measured accounts.",
+        "allocate_portfolio",
+        "EXACT CAPITAL ALLOCATOR: Allocate a constrained currency budget (and optional "
+        "max_projects or multi-period schedule) across competing Cases via exact Branch-and-Bound "
+        "MCKP while quarantining limit-blocked cases. Discounts financial NPV only; never "
+        "discounts physical real consequences. Screening only, not clearance.",
     ),
     _tool_spec(
-        "rank_measurement_portfolio",
-        "Solve exact Multiple-Choice Knapsack (MCKP) allocation of an instrumentation/audit "
-        "budget across blind physical assets (with Value of Computation and optional "
-        "max_deployments cap) while quarantining guardrail-blocked cases.",
+        "audit_capture_gap",
+        "Compute conservative interval Capture Gap ([capture_low - attributed_high, "
+        "capture_high - attributed_low]) with explicit comparability blockers (unit, period, "
+        "basis, F0, unverified exclusivity) and conservative Attribution Closure "
+        "(within_consequence, possible_overissuance, or overissued). Unstated fidelity is F0.",
     ),
     _tool_spec(
-        "evaluate_resource_bounded_identifiability",
-        "Audit whether a claim and its protected guardrails are identified within an authorized "
-        "integer compute budget (B*), pricing compute cost, real compute MWh_ex, and net VoC.",
+        "seal_passport",
+        "Compute or verify result == compute(kind, input) and seal (kind, input, result, "
+        "parent_passport_digest) into a canonical v2 SHA-256 passport. Rejects forged or "
+        "mismatched results.",
     ),
     _tool_spec(
-        "evaluate_channel_identification",
-        "Evaluate whether current disclosures identify a claim under partial observation; "
-        "returns identified value intervals, claim status, guardrail checks, EVPI/EVSI, and "
-        "ranked next measurements.",
-    ),
-    _tool_spec(
-        "compute_channel_projection",
-        "Project two physical-state distributions through an observation channel and audit the "
-        "Data Processing Inequality (visible vs. hidden distinguishability in nats and bits).",
-    ),
-    _tool_spec(
-        "build_real_value_account",
-        "Build a per-party non-compensatory Physical-Economic Account with named guardrails, "
-        "keeping financial cash flow, physical exergy/entropy, and protected limits separate.",
-    ),
-    _tool_spec(
-        "export_value_case",
-        "Mint a canonical, tamper-evident SHA-256 Value Case passport with explicit non-claims.",
-    ),
-    _tool_spec(
-        "verify_value_case",
-        "Re-derive a Value Case passport SHA-256 digest and report what it does not certify.",
+        "verify_passport",
+        "Verify a v2 (or legacy v1) passport's SHA-256 digest, re-execute input to confirm "
+        "reproduced=true/false, verify any supplied parent_passport chain, and report explicit "
+        "scope and non-claims.",
     ),
 ]
 
@@ -125,14 +107,14 @@ def _hint_for(tool_name: str) -> Dict[str, Any]:
     schema = TOOL_SCHEMAS.get(tool_name, {})
     return {
         "required": schema.get("required", []),
-        "account_types": list(ACCOUNT_TYPES),
+        "value_kinds": list(VECTOR_KINDS),
         "fidelity_tiers": list(FIDELITY_TIERS),
-        "value_dimensions": list(VALUE_DIMENSIONS),
+        "limit_statuses": list(LIMIT_STATUSES),
     }
 
 
 def handle_request(method: str, params: Mapping[str, Any], *, structured: bool = False) -> Any:
-    """Dispatch one MCP method, raising JSON-RPC errors with corrective hints on bad input."""
+    """Dispatch one MCP JSON-RPC method with corrective hints on invalid parameters."""
     if method == "initialize":
         requested = str(params.get("protocolVersion") or "")
         version = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else MCP_PROTOCOL_VERSION
@@ -171,11 +153,10 @@ def handle_request(method: str, params: Mapping[str, Any], *, structured: bool =
         except (TypeError, ValueError) as exc:
             raise JsonRpcError(INVALID_PARAMS, str(exc), data=_hint_for(name)) from exc
         record = payload.get("decision_record")
-        # Keep the legacy JSON text first; clients may decode that block directly.
         encoded = json.dumps(payload, sort_keys=record is None, indent=2, allow_nan=False)
-        result = {"content": [{"type": "text", "text": encoded}], "isError": False}
-        if record is not None:
-            result["content"].append({"type": "text", "text": record["display"]})
+        result: Dict[str, Any] = {"content": [{"type": "text", "text": encoded}], "isError": False}
+        if isinstance(record, Mapping) and record.get("display"):
+            result["content"].append({"type": "text", "text": str(record["display"])})
         if structured:
             result["structuredContent"] = json.loads(encoded)
         return result

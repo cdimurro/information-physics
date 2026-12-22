@@ -1,0 +1,54 @@
+{
+  "attributed_value": {
+    "amount": {
+      "high": 520000,
+      "low": 410000
+    },
+    "basis": "real_2026",
+    "exclusivity_verified": true,
+    "fidelity": "F2",
+    "period": "2026",
+    "unit": "USD"
+  },
+  "capture": {
+    "amount": {
+      "high": 220000,
+      "low": 180000
+    },
+    "basis": "real_2026",
+    "exclusivity_verified": true,
+    "fidelity": "F2",
+    "period": "2026",
+    "unit": "USD"
+  },
+  "claims": [
+    {
+      "amount": 6000,
+      "fidelity": "F2",
+      "id": "municipality_claim",
+      "party": "municipality",
+      "period": "2026",
+      "unit": "tCO2e"
+    },
+    {
+      "amount": 5800,
+      "fidelity": "F2",
+      "id": "corporate_sponsor_claim",
+      "party": "corporate_sponsor",
+      "period": "2026",
+      "unit": "tCO2e"
+    }
+  ],
+  "consequence": {
+    "amount": {
+      "high": 10500,
+      "low": 9500
+    },
+    "fidelity": "F2",
+    "metric": "verified_sequestration",
+    "period": "2026",
+    "unit": "tCO2e"
+  },
+  "id": "watershed-capture-gap",
+  "title": "Watershed Restoration Capture Gap & Credit Overissuance Audit"
+}

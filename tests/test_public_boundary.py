@@ -1,8 +1,4 @@
-"""Mechanical IP firewall audit for the public MIT spinout.
-
-This test fails if a proprietary module name, a private provider/workbench import,
-a third-party runtime dependency, or a non-MIT license ever crosses the boundary.
-"""
+"""Mechanical IP firewall, zero-dependency, domain-agnostic core, and line-budget audit."""
 
 import ast
 import re
@@ -118,6 +114,27 @@ STDLIB_ALLOWED = {
     "typing",
 }
 
+CORE_DOMAIN_AGNOSTIC_MODULES = (
+    "model.py",
+    "model_case.py",
+    "priors.py",
+    "channels.py",
+    "_case_parse.py",
+    "evidence.py",
+    "_evidence_rbi.py",
+    "decision.py",
+    "_decision_core.py",
+    "_decision_limits.py",
+    "_decision_intervals.py",
+    "decision_record.py",
+    "robustness.py",
+    "portfolio.py",
+    "_portfolio_options.py",
+    "_phased_portfolio.py",
+    "_mckp.py",
+    "capture_gap.py",
+)
+
 
 def python_files():
     return sorted(SRC.rglob("*.py"))
@@ -201,3 +218,22 @@ def test_every_source_module_is_within_the_line_budget():
         if len(path.read_text(encoding="utf-8").splitlines()) > 300
     }
     assert oversized == {}
+
+
+def test_core_primitives_contain_no_energy_specific_fields():
+    pattern = re.compile(r"\b(sink_c|MWh_ex|exergy_avoided|entropy_avoided)\b|MJ/K")
+    offenders = []
+    for fname in CORE_DOMAIN_AGNOSTIC_MODULES:
+        body = (SRC / "information_physics" / fname).read_text(encoding="utf-8")
+        if pattern.search(body):
+            offenders.append(fname)
+    assert offenders == [], f"energy-specific tokens leaked into core modules: {offenders}"
+
+
+def test_mcp_server_preserves_downstream_contract_and_6_tool_cap():
+    from information_physics import mcp_server
+
+    for sym in ("McpSession", "TOOLS", "handle_request", "SERVER_NAME", "main"):
+        assert hasattr(mcp_server, sym), f"missing required downstream export {sym}"
+    assert len(mcp_server.TOOLS) == 6
+    assert mcp_server.SERVER_NAME == "information-physics"

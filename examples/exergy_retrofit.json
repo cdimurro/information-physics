@@ -1,0 +1,187 @@
+{
+  "actions": [
+    {
+      "capital": 0.0,
+      "id": "wait_baseline",
+      "is_baseline": true,
+      "label": "Do not retrofit yet",
+      "outcomes_by_world": {
+        "cold_150C": [],
+        "hot_600C": [],
+        "warm_300C": []
+      }
+    },
+    {
+      "capital": 180000.0,
+      "id": "install_heat_recovery",
+      "label": "Install waste-heat recovery unit",
+      "outcomes_by_world": {
+        "cold_150C": [
+          {
+            "capture": {
+              "amount": 140092.165899,
+              "currency": "USD",
+              "mechanism": "exergy_recovery_savings"
+            },
+            "kind": "change",
+            "limits": {
+              "thermal_pinch_feasible": "breach"
+            },
+            "party": "facility_operator",
+            "period": "project",
+            "real": [
+              {
+                "amount": 1474.654378,
+                "direction": "higher_is_better",
+                "fidelity": "F0",
+                "metric": "exergy_destruction_avoided",
+                "unit": "MWh_ex"
+              },
+              {
+                "amount": 18109.349345,
+                "direction": "higher_is_better",
+                "fidelity": "F0",
+                "metric": "entropy_generation_avoided",
+                "unit": "MJ/K"
+              }
+            ]
+          }
+        ],
+        "hot_600C": [
+          {
+            "capture": {
+              "amount": 302903.281223,
+              "currency": "USD",
+              "mechanism": "exergy_recovery_savings"
+            },
+            "kind": "change",
+            "limits": {
+              "thermal_pinch_feasible": "pass"
+            },
+            "party": "facility_operator",
+            "period": "project",
+            "real": [
+              {
+                "amount": 3188.455592,
+                "direction": "higher_is_better",
+                "fidelity": "F0",
+                "metric": "exergy_destruction_avoided",
+                "unit": "MWh_ex"
+              },
+              {
+                "amount": 39155.518098,
+                "direction": "higher_is_better",
+                "fidelity": "F0",
+                "metric": "entropy_generation_avoided",
+                "unit": "MJ/K"
+              }
+            ]
+          }
+        ],
+        "warm_300C": [
+          {
+            "capture": {
+              "amount": 222768.908663,
+              "currency": "USD",
+              "mechanism": "exergy_recovery_savings"
+            },
+            "kind": "change",
+            "limits": {
+              "thermal_pinch_feasible": "pass"
+            },
+            "party": "facility_operator",
+            "period": "project",
+            "real": [
+              {
+                "amount": 2344.935881,
+                "direction": "higher_is_better",
+                "fidelity": "F0",
+                "metric": "exergy_destruction_avoided",
+                "unit": "MWh_ex"
+              },
+              {
+                "amount": 28796.756508,
+                "direction": "higher_is_better",
+                "fidelity": "F0",
+                "metric": "entropy_generation_avoided",
+                "unit": "MJ/K"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "assumptions": [
+    "Source temperature not stated: screened across assumed 150, 300 and 600 C.",
+    "40% of the heat's exergy is recovered.",
+    "Heat recovery is feasible only at source temperatures of 250 C or more.",
+    "The temperature audit identifies the source temperature exactly."
+  ],
+  "candidate_channels": [
+    {
+      "cost": {
+        "amount": 10000.0,
+        "currency": "USD"
+      },
+      "id": "thermocouple_audit",
+      "kind": "candidate",
+      "label": "Direct temperature & flow audit",
+      "observes": {
+        "groups": {
+          "cold_150C": [
+            "cold_150C"
+          ],
+          "hot_600C": [
+            "hot_600C"
+          ],
+          "warm_300C": [
+            "warm_300C"
+          ]
+        },
+        "mode": "partition"
+      }
+    }
+  ],
+  "currency": "USD",
+  "current_channel": {
+    "id": "kiln-exhaust-01:F0_blind",
+    "kind": "current",
+    "observes": {
+      "mode": "blind"
+    }
+  },
+  "decision_party": "facility_operator",
+  "horizon": "project",
+  "id": "exergy:kiln-exhaust-01",
+  "title": "Exergy Ledger Screening (kiln-exhaust-01)",
+  "worlds": [
+    {
+      "facts": {
+        "carnot_fx": 0.30722,
+        "source_c": 150.0
+      },
+      "fidelity": "F0",
+      "id": "cold_150C",
+      "label": "Source temperature around 150 C"
+    },
+    {
+      "facts": {
+        "carnot_fx": 0.488528,
+        "source_c": 300.0
+      },
+      "fidelity": "F0",
+      "id": "warm_300C",
+      "label": "Source temperature around 300 C"
+    },
+    {
+      "facts": {
+        "carnot_fx": 0.664262,
+        "source_c": 600.0
+      },
+      "fidelity": "F0",
+      "id": "hot_600C",
+      "label": "Source temperature around 600 C"
+    }
+  ]
+}

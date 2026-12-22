@@ -1,209 +1,293 @@
-"""Six open, clearly labelled illustrative worked cases.
-
-These are teaching examples with round, invented numbers. They are not empirical
-measurements, live market quotes, or investment advice.
-"""
+"""Four flagship domain-diverse v1.1 examples covering all 6 Information Physics tools."""
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List
+from typing import Any, Dict, List
 
-from ._case_builder import build_case, channel, perfect
-from ._examples_assets import commodity_grade_pricing_case, facility_acquisition_diligence_case
-from ._examples_energy import data_center_cooling_telemetry_case
-from ._examples_materials import copper_circularity_case, open_science_option_case
-from .accounts import build_real_value_account
-from .exergy_bridge import from_exergy_ledger_record, from_exergy_match
-from .exergy_voi import value_of_exergy_information
-from .identification import WorldState
+from .exergy_bridge import from_exergy_ledger_record
 
 
-def wetland_preservation_case() -> Dict[str, Any]:
-    """Protected-guardrail demonstration: watershed minimum flow vs. development."""
-    worlds = [
-        WorldState("intact", "hydrology intact", 130.0, 0.55, True),
-        WorldState("degraded", "degraded but minimum flow kept", 45.0, 0.30, True),
-        WorldState("drained", "drained, minimum flow breached", 8.0, 0.15, False),
-    ]
-    channels = [
-        channel(
-            "desk_screen",
-            0.0,
-            "satellite thumbnail only",
+def _underwriting_case() -> Dict[str, Any]:
+    """Flagship 1: Credit / asset underwriting with F0 blindness and non-compensatory covenant."""
+    return {
+        "id": "underwriting-industrial-loan",
+        "title": "Industrial Facility Underwriting under Unverified Collateral",
+        "currency": "USD",
+        "horizon": "3y",
+        "decision_party": "lender",
+        "case_limits": {"environmental_clearance": "pass"},
+        "worlds": [
             {
-                "intact": {"wet": 0.85, "dry": 0.15},
-                "degraded": {"wet": 0.3, "dry": 0.7},
-                "drained": {"wet": 0.05, "dry": 0.95},
+                "id": "impaired_collateral",
+                "label": "Deferred maintenance & hidden liability",
+                "probability": 0.35,
+                "fidelity": "F0",
             },
-        ),
-        channel(
-            "hydrological_survey",
-            4.0,
-            "field survey of flow and water table",
             {
-                "intact": {"wet": 0.97, "mid": 0.03},
-                "degraded": {"mid": 0.9, "dry": 0.1},
-                "drained": {"dry": 1.0},
+                "id": "sound_collateral",
+                "label": "Sound collateral & verified cashflow",
+                "probability": 0.65,
+                "fidelity": "F0",
             },
-        ),
-        perfect(["intact", "degraded", "drained"], 20.0),
-    ]
-    accounts = [
-        build_real_value_account(
-            id="wetland:preserve",
-            label="Preserve the wetland",
-            account_type="intervention_change",
-            affected_party="downstream_watershed_communities",
-            unit="index_points",
-            fidelity_tier="F2",
-            dimensions={"ecological_integrity": 95.0, "resilience_optionality": 70.0},
-            protected_threshold_met=True,
-        ),
-        build_real_value_account(
-            id="wetland:drain",
-            label="Drain for development",
-            account_type="intervention_change",
-            affected_party="downstream_watershed_communities",
-            unit="index_points",
-            fidelity_tier="F2",
-            dimensions={"ecological_integrity": 15.0, "financial_cash_flow": 120.0},
-            protected_threshold_met=False,
-        ),
-    ]
-    return build_case(
-        "wetland_preservation",
-        "Wetland preservation with a protected watershed guardrail",
-        "Financial gain from drainage cannot compensate a breached minimum-flow requirement.",
-        worlds,
-        channels,
-        "desk_screen",
-        "minimum environmental flow is maintained",
-        50.0,
-        accounts,
-        projection_pair=(
-            {"intact": 0.55, "degraded": 0.3, "drained": 0.15},
-            {"intact": 0.0, "degraded": 0.1, "drained": 0.9},
-        ),
-    )
-
-
-def industrial_heat_pump_matching_case() -> Dict[str, Any]:
-    """Resolve an F0 missing temperature to replace a gas boiler with a heat pump."""
-    ledger = from_exergy_ledger_record(
-        {
-            "record_id": "SRC-EXAMPLE-STEAM",
-            "temperature_basis": "not_stated",
-            "exergy_destroyed_mwh": 120.0,
-            "accessible_exergy_mwh": 0.0,
-            "unit": "MWh",
+        ],
+        "current_channel": {
+            "id": "borrower_summary",
+            "kind": "current",
+            "observes": {"mode": "blind"},
         },
-        sink_c=20.0,
-        demand_fx=0.35,
-    )
-    match = from_exergy_match(
-        {
-            "id": "boiler_to_heatpump",
-            "label": "Exergy-matched heat pump replacing a gas boiler",
-            "exergy_destroyed_before_mwh": 120.0,
-            "exergy_destroyed_after_mwh": 40.0,
-            "sink_c": 20.0,
-            "source_fx": 0.45,
-            "demand_fx": 0.35,
-            "fidelity_tier": "F2",
-        }
-    )
-    worlds = [
-        WorldState(
-            "steam_180C",
-            "saturated steam near 180 C: heat pump saves 30 MWh_ex",
-            30.0,
-            1 / 3,
-            exergy_destroyed_mwh=120.0,
-        ),
-        WorldState(
-            "steam_260C",
-            "superheated steam near 260 C: heat pump saves 60 MWh_ex",
-            60.0,
-            1 / 3,
-            exergy_destroyed_mwh=80.0,
-        ),
-        WorldState(
-            "steam_340C",
-            "superheated steam near 340 C: direct use beats a heat pump",
-            -30.0,
-            1 / 3,
-            exergy_destroyed_mwh=55.0,
-        ),
-    ]
-    channels = [
-        channel(
-            "nameplate_only",
-            0.0,
-            "nameplate rating, no temperature measurement",
-            {w.id: {"unresolved": 1.0} for w in worlds},
-        ),
-        channel(
-            "thermocouple",
-            1.0,
-            "calibrated thermocouple on the steam header",
+        "candidate_channels": [
             {
-                "steam_180C": {"steam_180C": 0.95, "unresolved": 0.05},
-                "steam_260C": {"steam_180C": 0.05, "steam_260C": 0.95},
-                "steam_340C": {"steam_260C": 0.05, "steam_340C": 0.95},
+                "id": "independent_engineering_audit",
+                "label": "Independent site & collateral engineering audit",
+                "kind": "candidate",
+                "cost": {"amount": 25000, "currency": "USD"},
+                "observes": {
+                    "mode": "partition",
+                    "groups": {
+                        "audit_red_flag": ["impaired_collateral"],
+                        "audit_clear": ["sound_collateral"],
+                    },
+                },
+            }
+        ],
+        "actions": [
+            {
+                "id": "decline_loan",
+                "label": "Decline facility (baseline)",
+                "is_baseline": True,
+                "capital": 0.0,
+                "outcomes_by_world": {"impaired_collateral": [], "sound_collateral": []},
             },
-        ),
-        perfect([w.id for w in worlds], 9.0),
-    ]
-    voi = value_of_exergy_information(worlds, channels[0], channels[1:], sink_c=20.0)
-    return build_case(
-        "industrial_heat_pump_matching",
-        "From an F0 steam record to an exergy-matched heat pump",
-        "An unstated temperature is an unidentified channel, not a cold stream.",
-        worlds,
-        channels,
-        "nameplate_only",
-        "steam quality is identified well enough for exergy matching",
-        40.0,
-        [ledger.account, match],
-        exergy_voi=voi.to_dict(),
+            {
+                "id": "fund_senior_loan",
+                "label": "Fund $1M senior secured facility",
+                "capital": 1_000_000.0,
+                "outcomes_by_world": {
+                    "impaired_collateral": [
+                        {
+                            "party": "lender",
+                            "kind": "change",
+                            "capture": {
+                                "amount": 650_000.0,
+                                "currency": "USD",
+                                "mechanism": "recovery_value",
+                            },
+                            "limits": {"dscr_covenant": "breach"},
+                        },
+                        {
+                            "party": "local_workforce",
+                            "kind": "change",
+                            "real": [
+                                {
+                                    "metric": "jobs_retained",
+                                    "amount": 10,
+                                    "unit": "FTE",
+                                    "fidelity": "F1",
+                                    "direction": "higher_is_better",
+                                }
+                            ],
+                        },
+                    ],
+                    "sound_collateral": [
+                        {
+                            "party": "lender",
+                            "kind": "change",
+                            "capture": {
+                                "amount": 1_240_000.0,
+                                "currency": "USD",
+                                "mechanism": "principal_and_interest",
+                            },
+                            "limits": {"dscr_covenant": "pass"},
+                        },
+                        {
+                            "party": "local_workforce",
+                            "kind": "change",
+                            "real": [
+                                {
+                                    "metric": "jobs_retained",
+                                    "amount": 85,
+                                    "unit": "FTE",
+                                    "fidelity": "F2",
+                                    "direction": "higher_is_better",
+                                }
+                            ],
+                        },
+                    ],
+                },
+            },
+        ],
+    }
+
+
+def _capture_gap_audit() -> Dict[str, Any]:
+    """Flagship 2: Watershed restoration Capture Gap & multi-claim Attribution Closure."""
+    return {
+        "id": "watershed-capture-gap",
+        "title": "Watershed Restoration Capture Gap & Credit Overissuance Audit",
+        "capture": {
+            "amount": {"low": 180_000, "high": 220_000},
+            "unit": "USD",
+            "period": "2026",
+            "basis": "real_2026",
+            "exclusivity_verified": True,
+            "fidelity": "F2",
+        },
+        "attributed_value": {
+            "amount": {"low": 410_000, "high": 520_000},
+            "unit": "USD",
+            "period": "2026",
+            "basis": "real_2026",
+            "exclusivity_verified": True,
+            "fidelity": "F2",
+        },
+        "consequence": {
+            "amount": {"low": 9_500, "high": 10_500},
+            "unit": "tCO2e",
+            "metric": "verified_sequestration",
+            "period": "2026",
+            "fidelity": "F2",
+        },
+        "claims": [
+            {
+                "id": "municipality_claim",
+                "party": "municipality",
+                "amount": 6_000,
+                "unit": "tCO2e",
+                "period": "2026",
+                "fidelity": "F2",
+            },
+            {
+                "id": "corporate_sponsor_claim",
+                "party": "corporate_sponsor",
+                "amount": 5_800,
+                "unit": "tCO2e",
+                "period": "2026",
+                "fidelity": "F2",
+            },
+        ],
+    }
+
+
+def _fund_portfolio() -> Dict[str, Any]:
+    """Flagship 3: Multi-case MCKP fund allocation (exact MCKP beats greedy + limit quarantine)."""
+
+    def _simple_case(
+        cid: str, title: str, cap: float, gross: float, permit: str = "pass"
+    ) -> Dict[str, Any]:
+        return {
+            "id": cid,
+            "title": title,
+            "currency": "USD",
+            "horizon": "1y",
+            "decision_party": "fund",
+            "case_limits": {"permit": permit},
+            "worlds": [{"id": "base", "probability": 1.0, "fidelity": "F2"}],
+            "actions": [
+                {
+                    "id": "skip",
+                    "is_baseline": True,
+                    "capital": 0.0,
+                    "outcomes_by_world": {"base": []},
+                },
+                {
+                    "id": "fund_project",
+                    "capital": cap,
+                    "outcomes_by_world": {
+                        "base": [
+                            {
+                                "party": "fund",
+                                "kind": "change",
+                                "capture": {
+                                    "amount": gross,
+                                    "currency": "USD",
+                                    "mechanism": "net_proceeds",
+                                },
+                                "real": [
+                                    {
+                                        "metric": "reliability_hours_gained",
+                                        "amount": cap / 100.0,
+                                        "unit": "hours",
+                                        "fidelity": "F2",
+                                        "direction": "higher_is_better",
+                                    }
+                                ],
+                            }
+                        ]
+                    },
+                },
+            ],
+        }
+
+    # Budget=100k: Greedy picks A (ratio 1.15, cost 60k, net 69k) leaving 40k unused -> total 69k.
+    # Exact MCKP picks B + C (cost 50k + 50k = 100k, net 55k + 55k = 110k) -> VoC gain = +41k!
+    # Case D has permit='unverified' -> automatically quarantined!
+    return {
+        "budget_currency": 100_000.0,
+        "max_projects": 2,
+        "capital_basis": "expected",
+        "cases": [
+            _simple_case("proj-a", "High-ratio single project", 60_000.0, 129_000.0),
+            _simple_case("proj-b", "Balanced infrastructure B", 50_000.0, 105_000.0),
+            _simple_case("proj-c", "Balanced infrastructure C", 50_000.0, 105_000.0),
+            _simple_case(
+                "proj-d-blocked",
+                "Unpermitted expansion (quarantined)",
+                30_000.0,
+                180_000.0,
+                permit="unverified",
+            ),
+        ],
+    }
+
+
+def _exergy_retrofit_case() -> Dict[str, Any]:
+    """Flagship 4: Industrial waste-heat retrofit via Exergy Lab companion bridge."""
+    return from_exergy_ledger_record(
+        {
+            "record_id": "kiln-exhaust-01",
+            "temperature_basis": "not_stated",
+            "thermal_energy_mwh": 12_000.0,
+        },
+        exergy_price_per_mwh=95.0,
+        retrofit_capital=180_000.0,
+        sensor_cost=10_000.0,
     )
 
 
-WORKED_EXAMPLES: Dict[str, Callable[[], Dict[str, Any]]] = {
-    "industrial_heat_pump_matching": industrial_heat_pump_matching_case,
-    "data_center_cooling_telemetry": data_center_cooling_telemetry_case,
-    "copper_circularity": copper_circularity_case,
-    "commodity_grade_pricing": commodity_grade_pricing_case,
-    "facility_acquisition_diligence": facility_acquisition_diligence_case,
-    "wetland_preservation": wetland_preservation_case,
-    "open_science_option": open_science_option_case,
+EXAMPLES: Dict[str, Dict[str, Any]] = {
+    "underwriting": {
+        "kind": "evaluate_case",
+        "summary": "Credit underwriting under F0 blindness with non-compensatory covenant.",
+        "payload": _underwriting_case(),
+    },
+    "capture-gap": {
+        "kind": "audit_capture_gap",
+        "summary": "Watershed restoration Capture Gap and multi-claim Attribution Closure audit.",
+        "payload": _capture_gap_audit(),
+    },
+    "fund-portfolio": {
+        "kind": "allocate_portfolio",
+        "summary": "Exact MCKP fund allocation beating greedy while quarantining blocked cases.",
+        "payload": _fund_portfolio(),
+    },
+    "exergy-retrofit": {
+        "kind": "evaluate_case",
+        "summary": "Exergy Lab Layer-5 companion bridge: F0 kiln exhaust retrofit screening.",
+        "payload": _exergy_retrofit_case(),
+    },
 }
 
-_EXAMPLE_DOMAINS: Dict[str, str] = {
-    "industrial_heat_pump_matching": "industrial_energy_telemetry",
-    "data_center_cooling_telemetry": "data_center_cooling_telemetry",
-    "copper_circularity": "material_feedstock_assay",
-    "commodity_grade_pricing": "physical_commodity_assay",
-    "facility_acquisition_diligence": "real_asset_diligence",
-    "wetland_preservation": "non_compensatory_guardrail",
-    "open_science_option": "research_measurement_option",
-}
 
-
-def list_worked_examples() -> List[Dict[str, str]]:
-    """Stable catalogue of the worked examples."""
+def list_examples() -> List[Dict[str, str]]:
+    """Return metadata for the 4 flagship v1.1 examples."""
     return [
-        {
-            "id": key,
-            "title": factory()["title"],
-            "domain": _EXAMPLE_DOMAINS[key],
-        }
-        for key, factory in WORKED_EXAMPLES.items()
+        {"name": name, "kind": spec["kind"], "summary": spec["summary"]}
+        for name, spec in EXAMPLES.items()
     ]
 
 
-def run_worked_example(name: str) -> Dict[str, Any]:
-    """Run one worked example by id."""
-    if name not in WORKED_EXAMPLES:
-        raise KeyError(f"unknown worked example {name!r}; choose from {sorted(WORKED_EXAMPLES)}")
-    return WORKED_EXAMPLES[name]()
+def get_example(name: str) -> Dict[str, Any]:
+    """Return one flagship example specification by name."""
+    if name not in EXAMPLES:
+        raise KeyError(f"unknown example {name!r}; expected one of {sorted(EXAMPLES)}")
+    return dict(EXAMPLES[name])

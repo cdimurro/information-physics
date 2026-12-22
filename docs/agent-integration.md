@@ -1,22 +1,10 @@
-# AI Agent & MCP Integration Guide
+# AI Agent and MCP Integration Guide
 
-`information-physics-mcp` ships as a **zero-dependency, read-only stdio MCP
-server** exposing **10 curated tools** (keeping the complete 4-server Exergy
-Lab stack at **60 tools exact**: `14 + 21 + 15 + 10`) with complete nested JSON
-Schemas, `readOnlyHint` annotations, protocol version negotiation, and
-structured error hints.
+`information-physics-mcp` is a read-only stdio MCP server with no runtime
+dependencies. It has 6 tools, each with an input schema, `readOnlyHint`
+annotations, protocol version negotiation, and structured error hints.
 
-## Quick Setup (Recommended)
-
-Install all 4 Exergy Lab libraries and auto-configure all 60 MCP tools + the
-bundled Agent Skill across your installed AI clients:
-
-```bash
-pip install exergy-lab
-exergy-lab
-```
-
-### Standalone Client Config (`information-physics` only)
+## Setup
 
 ```json
 {
@@ -29,59 +17,52 @@ exergy-lab
 }
 ```
 
-## Recommended Agent Decision Loop (Exergy Lab Layers 2–5)
+The `exergy-lab` bundle currently pins `information-physics` 0.4.1, which has a
+different tool set. Until the bundle moves, use the config above for the tools
+described here.
 
-1. **Compute candidate physics & data** (Layers 2–4): Use `quantity-and-quality`,
-   `exergy-ledger`, and `exergy-imperative` to evaluate candidate physical
-   worlds (e.g., possible steam temperatures, cooling return temperatures, or
-   feedstock grades) and each intervention's physical exergy impact (`MWh_ex`).
-   When an `exergy-ledger` row is `F0`, never guess the missing state — carry
-   the candidate worlds forward explicitly.
-2. **Decide what action to take or check first** (`evaluate_decision_policy`):
-   Pass the candidate `worlds`, competing real-world `options` (capex,
-   state-dependent gross payoffs, `exergy_avoided_by_world`, per-world
-   `guardrails`, and optional `externalities_by_world`), and any pre-commitment
-   `checks` (sensors, audits, tests). The engine returns a 4-state verdict
-   (`act_now`, `check_first` with the exact signal-by-signal contingency
-   playbook, `do_not_act`, or `blocked_by_guardrail`).
-3. **Allocate a real capital budget across projects**
-   (`allocate_decision_portfolio`): Pass multiple project decision specs plus
-   `budget_currency` (and optional `max_projects` or
-   `capital_basis="expected"|"worst_case_peak"`). The Lean-verified exact MCKP
-   solver jointly chooses `act_now` tiers and `check_first` playbooks while
-   quarantining guardrail-blocked projects.
-4. **Present the engine's screening result first.** Show `decision_record.display`
-   verbatim. The first MCP text block is still JSON; the second contains the
-   exact display text. Modern clients also get the record in `structuredContent`.
-   Preserve each independent requirement on follow-up. Do not turn a missing
-   record, a passing noise check, or a favorable inspection into relief clearance.
-   `information-physics policy --input case.json` and
-   `information-physics allocate --input projects.json` render the same record
-   without a model. The record evaluates the supplied inputs; it does not
-   verify evidence, discover omitted requirements, or authorize action.
-5. **Price pure `F0` measurement or compute bottlenecks when needed**: Use
-   `price_measurement`, `rank_measurement_portfolio`, or
-   `evaluate_resource_bounded_identifiability` to quantify `F0` blindness cost,
-   allocate a telemetry-only budget, or verify minimum compute budget `B*`.
-6. **Seal the non-compensatory audit trail** (`export_value_case` /
-   `verify_value_case`): Emit per-party `RealValueAccount` records and a
-   tamper-evident SHA-256 Value Case passport. Recommendations never grant
-   autonomous spending or execution authority.
+The agent instructions are in
+[`.agents/skills/information-physics/SKILL.md`](../.agents/skills/information-physics/SKILL.md).
 
-## All 10 Read-Only MCP Tools
+## The 6 tools
 
-1. `evaluate_decision_policy` *(Primary decision engine)*
-2. `allocate_decision_portfolio` *(Primary exact MCKP capital allocator)*
-3. `price_measurement`
-4. `rank_measurement_portfolio`
-5. `evaluate_resource_bounded_identifiability`
-6. `evaluate_channel_identification`
-7. `compute_channel_projection`
-8. `build_real_value_account`
-9. `export_value_case`
-10. `verify_value_case`
+| Tool | Use it to |
+| :--- | :--- |
+| `audit_evidence` | Find what current evidence cannot tell apart, test whether a claim is identified, and find the smallest compute budget that identifies it. |
+| `evaluate_case` | Decide whether to commit now, check first, or hold. |
+| `allocate_portfolio` | Split a budget across several cases and set aside those a limit blocks. |
+| `audit_capture_gap` | Compare attributed value with captured value, and claims with the consequence they share. |
+| `seal_passport` | Seal an input and its result into a SHA-256 passport. |
+| `verify_passport` | Check a passport's digest and re-run its input. |
 
-*(Additional helpers such as `value_of_exergy_information`,
-`account_portfolio_summary`, `from_exergy_match`, `from_exergy_ledger_record`,
-`list_worked_examples`, and `run_worked_example` remain fully available in the
-Python API and CLI.)*
+## Recommended loop
+
+1. **List the candidate worlds.** The other Exergy Lab layers can supply the
+   physics. When a value was never recorded, such as a steam temperature, carry
+   the candidate values as separate worlds instead of guessing one.
+2. **Call `evaluate_case`** with the worlds, the actions and what each one pays
+   in each world, every limit, and the checks you could run first.
+3. **Show `decision_record.display` verbatim** before any explanation. The first
+   MCP text block is the JSON result and the second is that display text. Clients
+   on newer protocol versions also get `structuredContent`.
+4. **Follow up** by sending the same case with `observations` (world signals) and
+   `limit_verifications` (limit results).
+5. **Across several projects,** call `allocate_portfolio`.
+6. **Keep a record** with `seal_passport`, and check it later with
+   `verify_passport`.
+
+A result is screening over the inputs you supplied. It does not verify evidence,
+find requirements you left out, or authorize action.
+
+## Python helpers
+
+`information_physics.exergy_bridge` turns Exergy Lab outputs into cases and
+value vectors: `from_exergy_match`, `from_exergy_ledger_record`,
+`from_imperative_result`, and `exergy_measurement_case`.
+
+The adapters do not invent economics. `from_exergy_ledger_record` needs the
+record's energy and your price, retrofit capital, and sensor cost.
+`from_imperative_result` needs capex, savings, exergy, and audit cost figures,
+and leaves a missing permit `"unverified"`. Anything an adapter assumes, such
+as screening temperatures, is listed under "Assumed, not measured" in the
+decision record.
