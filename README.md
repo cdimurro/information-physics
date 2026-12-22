@@ -1,5 +1,7 @@
 # Information Physics
 
+<!-- mcp-name: io.github.cdimurro/information-physics -->
+
 [![CI](https://github.com/cdimurro/information-physics/actions/workflows/ci.yml/badge.svg)](https://github.com/cdimurro/information-physics/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/information-physics.svg)](https://pypi.org/project/information-physics/)
 [![Python](https://img.shields.io/pypi/pyversions/information-physics.svg)](https://pypi.org/project/information-physics/)

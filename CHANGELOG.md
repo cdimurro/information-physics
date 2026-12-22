@@ -2,6 +2,10 @@
 
 All notable changes to `information-physics` are documented in this file.
 
+## [1.1.1]
+
+- Restore the README `mcp-name` marker so the package can be listed in the MCP Registry.
+
 ## [1.1.0]
 
 Clean v1.1 schema overhaul aligning Information Physics around its standalone thesis (**Evidence Auditing, Two-Ledger Real-Value Accounting, Capture-Gap Integrity, and Capital-Commitment Decisions**) while serving as Layer 5 of the Exergy Lab stack.

@@ -76,3 +76,10 @@ def test_documented_cli_commands_exist(doc):
     ).choices
     used = re.findall(r"(?m)(?:^|`)information-physics ([a-z][a-z-]*)", _current_text(doc))
     assert sorted(set(used) - set(subcommands)) == []
+
+
+def test_readme_keeps_the_mcp_registry_ownership_marker():
+    server = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"mcp-name: {server['name']}" in readme
+    assert len(server["description"]) <= 100
