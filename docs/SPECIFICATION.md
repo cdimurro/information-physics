@@ -1,97 +1,233 @@
-# Specification: information-physics v0.4.1
+# Specification: `information-physics` v1.0
 
-**Information Physics.** A zero-dependency, pure-Python engine for **The Physics
-of Measurement Economics** and **Non-Compensatory Physical-Economic Accounting**
-(Layer 5 of the Exergy Lab stack): Data Processing Inequality channel audits,
-identifiability, Value of Information in `MWh_ex`, `MJ/K`, and real currency,
-portfolio measurement budgeting with guardrail quarantine, vector Real-Value
-Accounts, executive reports, and Exergy Lab interop.
+**Information Physics** is a zero-dependency, pure-Python engine for **Evidence
+Auditing, Two-Ledger Real-Value Accounting, Capture-Gap Integrity, and
+Capital-Commitment Decisions**.
 
-## 0. Scope and non-claims
+It stands on its own across finance, real assets, infrastructure, ecosystems,
+policy, R&D, and industrial operations, and also serves as **Layer 5** of the
+open-source Exergy Lab stack (6 curated read-only MCP tools, keeping the full
+stack at **56 domain tools + 2 router tools = 58 total**, strictly within the
+**<= 60 MCP tool** stack ceiling).
 
-This specification covers deterministic arithmetic over declared inputs. It does
-not specify a measurement device, does not certify that any source is true, does
-not invent shadow prices for unpriced physical or ecological effects, and does
-not authorize spending. Every number carries a fidelity tier (`F0`–`F3`).
+---
 
-## 1. Conventions
+## 0. Scope, Non-Claims, and Engineering Invariants
 
-- Canonical reference environment: `T0 = 20.0 C` (293.15 K). `25.0 C` (298.15 K)
-  is used only when a chemical-exergy lookup table declares that basis.
-- `1 MWh = 3600 MJ`; Gouy-Stodola `S_gen [MJ/K] = X_dest [MWh] * 3600 / (sink_c + 273.15)`.
-- Fidelity tiers: `F0` (physical state not stated by source — never zero), `F1`
-  (declared, unverified), `F2` (declared with method), `F3` (independently verified).
-- All probabilities are finite and non-negative; all channel rows sum to one within `1e-9`.
-- All serialized artifacts are canonical JSON: sorted keys, compact separators, finite floats.
+1. **Zero runtime dependencies:** Only Python 3.9+ standard library modules may
+   be imported under `src/information_physics/`. Every source module stays
+   `<= 300` lines.
+2. **Deterministic canonical JSON:** Sorted keys, compact separators, finite
+   numbers only, and reproducible SHA-256 digests.
+3. **Domain-agnostic core:** No energy-specific fields (`sink_c`, `MWh_ex`,
+   `MJ/K`) appear inside the four core primitives. Open native units support
+   any physical, ecological, human, operational, or financial domain.
+   Thermodynamic helpers and Exergy Lab adapters live strictly in
+   `exergy_bridge.py` and `_exergy_math.py`.
+4. **Non-compensatory limits:** Financial gain or real upside never compensates
+   a breached or unverified limit.
+5. **Honest boundaries:** This package performs deterministic arithmetic over
+   declared inputs. It does not certify source truth, causal validity, safety
+   clearance, legal entitlement, or spending authority. An unsigned SHA-256
+   passport digest only detects modification against an externally anchored or
+   retained digest; self-reproduction proves `result == compute(input)`, not
+   that `input` was true.
 
-## 2. Observation channels (`channels.py`)
+---
 
-An `ObservationChannel` is a row-stochastic matrix `M[world][signal] = P(signal | world)`
-with optional `cost`. Convenience constructors: `blind_channel`, `perfect_channel`,
-`binary_sensor_channel`, and `sensor_channel(id, worlds, accuracy=..., cost=...)`.
+## 1. Unified Core Schema: Four Primitives
 
-- `relative_entropy(p, q)` computes `D(p || q)` in nats (`relative_entropy_bits` divides by `ln 2`).
-- `channel_projection(p, q, channel)` audits the Data Processing Inequality
-  `D(Mp || Mq) <= D(p || q)` and returns `visible_kl_nats`, `hidden_residual_nats`,
-  and `information_retention_ratio`.
+All six MCP tools, CLI commands, and Python entrypoints share four primitives
+and three helper types.
 
-## 3. Measurement Economics & Portfolio Budgeting (`measurement.py`, `_portfolio.py`)
+### Helper Types
 
-- `price_measurement(...)` accepts candidate physical states (`WorldState` with
-  `exergy_destroyed_mwh` and `protected_requirement_met`), current channel, candidate
-  measurements with upfront `cost` directly in `currency`, and an explicit
-  `exergy_price_per_mwh_ex`.
-- Outputs:
-  - **Cost of Blindness**: `blindness_cost_mwh_ex = max(0, EVPI - current_EVSI)`,
-    `blindness_cost_mj_per_k`, `blindness_cost_currency`, and finite hidden information
-    `D(delta_worst || prior)` in nats and bits via `channel_projection`.
-  - **Ranked Measurements**: incremental avoided `MWh_ex` and `MJ/K`, gross savings in
-    `currency`, upfront cost, net dollar VoI, `roi_multiple`, `payback_periods`,
-    `breakeven_exergy_price`, `guardrail_cleared`, and `recommended_action`
-    (`deploy` | `skip_negative_net_voi` | `blocked_by_guardrail` | `baseline_current_channel`).
-  - **Non-Compensatory Measurement Accounts**: paired `status_quo_account` and
-    `recommended_account` keeping financial cash flow, physical exergy/entropy, and
-    named guardrails strictly separate.
-- `rank_measurement_portfolio(cases, budget_currency=...)` ranks admissible
-  `deploy` investments by capital efficiency (`net_voi_currency / cost`), allocates
-  within `budget_currency`, defers over-budget cases, and quarantines guardrail-blocked
-  cases so financial ROI never overrides safety, covenant, or compliance limits.
+- **`LimitStatus`:** `"pass" | "breach" | "unverified"` (input parsers also
+  accept JSON `true | false | null` and normalize to canonical strings).
+- **`FidelityTier`:** `"F0" | "F1" | "F2" | "F3"` (`F0` = unobserved/unstated,
+  `F1` = screening/unverified estimate, `F2` = declared with method/measurement,
+  `F3` = independently verified).
+- **`Quantity`:** Either a finite scalar `float` or a conservative interval
+  `{"low": float, "high": float}` (`low <= high`, both finite). A scalar `x`
+  normalizes to `[x, x]` during interval arithmetic.
 
-## 4. Non-Compensatory Vector Real-Value Accounts (`accounts.py`)
+### Primitive 1: `World`
 
-`build_real_value_account` builds a per-party account of type `asset_state`,
-`service_flow`, `intervention_change`, or `mechanism_impact`, with optional
-`currency` and named `guardrails: Mapping[str, Optional[bool]]`.
+A plausible physical, operational, legal, or economic state of the world.
+Worlds describe state only; action-specific limit compliance lives on actions.
 
-Dimensions stay permanently separated:
-- **Priced financial capture**: `financial_cash_flow`
-- **Quantified unpriced physics**: `exergy_capacity_mwh_ex`, `exergy_destruction_avoided_mwh_ex`,
-  `entropy_avoided_mj_per_k`, `material_circularity_mwh_ex`
-- **Protected non-compensatory dimensions**: `ecological_integrity`, `human_health_safety`
-- **Option & resilience**: `resilience_optionality`
+- `id` (required non-empty unique string)
+- `label` (optional string)
+- `probability` (optional finite `>= 0`). **All-or-nothing rule:** either EVERY
+  world supplies `probability` (with positive sum, auto-normalized) or ALL
+  worlds omit `probability` (uniform prior). Mixed supplied and omitted
+  probabilities are rejected with `ValidationError`.
+- `fidelity` (optional `FidelityTier`, default `"F0"`)
+- `facts` (optional key-value mapping)
+- **Continuous prior shorthand:** Any payload accepting `worlds` may instead
+  provide `continuous_prior` (`normal`, `lognormal`, `triangular`, `uniform`,
+  `n_quantiles`) which deterministically generates worlds `q1..qN` with numeric
+  `facts.x`.
 
-**Non-compensatory rule.** `admissible` is `True` only when `fidelity_tier != "F0"`,
-every named guardrail is explicitly `True`, `protected_threshold_met` is `True`, and
-no protected dimension is negative. `RealValueAccount.disclosure_summary()` separates
-priced, quantified-unpriced, protected, and `F0`-unresolved fields (`shadow_prices_invented=False`).
-`account_portfolio_summary` aggregates per party and reports `fidelity_counts` and
-`blocked_accounts` without blending dimensions into one scalar.
+### Primitive 2: `Channel`
 
-## 5. General Identification, Exergy Lab Interop, Passports, Reports, CLI & MCP
+An observation, disclosure, report, sensor, inspection, audit, or bounded-
+compute verification rung mapping worlds to observable signals.
 
-- `evaluate_channel_identification` supports `relation="at_least"` (default) and
-  `"at_most"`, emitting `claim_status`, `identified_value_interval`, `go_permitted`,
-  `evpi`, `evsi`, and `ranked_measurements`.
-- `from_exergy_match` and `from_exergy_ledger_record` bridge Layers 2–4 of Exergy Lab
-  while keeping `F0` / `temperature_basis="not_stated"` rows explicitly unidentified.
-- `export_value_case` / `verify_value_case` mint and verify canonical SHA-256 passports.
-- `render_value_case_report(payload, fmt="markdown"|"html")` renders zero-dependency memos.
-- CLI (`information-physics`): `policy`, `allocate`, `measure`, `budget`, `rbi`,
-  `examples`, `identify`, `project`, `account`, `exergy-voi`, `bridge`, `report`,
-  `verify-case`, `schema`, `doctor`.
-- MCP (`information-physics-mcp`): 10 curated read-only tools (`evaluate_decision_policy`,
-  `allocate_decision_portfolio`, `price_measurement`, `rank_measurement_portfolio`,
-  `evaluate_resource_bounded_identifiability`, `evaluate_channel_identification`,
-  `compute_channel_projection`, `build_real_value_account`, `export_value_case`,
-  `verify_value_case`) with full JSON Schemas, structured results (MCP 2025-06-18+),
-  and `readOnlyHint` annotations over stdio JSON-RPC.
+- `id` (required non-empty unique string)
+- `label` (optional string)
+- `kind` (`"current" | "candidate" | "compute_rung"`, default `"candidate"`)
+- `cost`: `{"amount": float >= 0, "currency": str, "resources": [{"metric": str, "amount": float, "unit": str}]}`
+  (defaults to zero cost and empty `resources`; compute energy or material
+  resources are declared in `resources` with open native units).
+- `budget_units` (optional non-negative `int` for Resource-Bounded
+  Identifiability compute ladders).
+- `resolves_case_limits` (optional map, default `{}`): strictly opt-in
+  declaration of external `case_limits` that this channel directly verifies:
+  ```json
+  {
+    "<limit_name>": {
+      "pass_probability": 0.90,
+      "pass_signal": "permit_confirmed",
+      "breach_signal": "permit_denied"
+    }
+  }
+  ```
+  An unrelated channel with empty `resolves_case_limits` can never clear a
+  `case_limits` entry.
+- `observes` (compiles to a validated row-stochastic matrix `M[world][signal]`):
+  1. `{"mode": "blind"}` (`F0`: every world emits `"unresolved"` with prob `1.0`).
+  2. `{"mode": "partition", "groups": {"<signal_label>": ["w1", "w2"], ...}}`:
+     explicit named signal labels forming an exact partition of `worlds` (no
+     missing world, no duplicate world, no empty group; reordering never
+     changes signal meaning).
+  3. `{"mode": "accuracy", "value": p}` (`p in [0, 1]`, symmetric noisy sensor).
+  4. `{"mode": "matrix", "matrix": {world_id: {signal_id: prob}}}` (each row
+     sums to `1.0` within `1e-9`).
+
+### Primitive 3: `ValueVector`
+
+The atomic Two-Ledger Real-Value record, keeping financial capture, native-unit
+real consequences, affected parties, and limits permanently separate.
+
+- `party` (required non-empty string, e.g. `"lender"`, `"operator"`,
+  `"local_community"`, `"watershed_ecosystem"`)
+- `kind` (`"stock" | "flow" | "change"`, default `"change"`): prevents
+  double-counting standing capacity (`stock`), recurring services (`flow`), and
+  incremental causal deltas (`change`).
+- `baseline` (optional counterfactual description)
+- `period` (optional string; when omitted on a `decision_party` `change` vector,
+  inherits `case.horizon`)
+- `capture` (optional): `{"amount": Quantity, "currency": str, "mechanism": str, "basis": str | null}`
+- `real` (optional list): `[{"metric": str, "amount": Quantity, "unit": str, "fidelity": FidelityTier, "direction": "higher_is_better" | "lower_is_better" | "neutral"}]`.
+  Never blended across units; never assigned invented shadow prices.
+- `limits` (optional map `{limit_name: LimitStatus}`)
+- `notes` (optional list of strings)
+
+### Primitive 4: `Case`
+
+The unified problem object consumed by `evaluate_case`, `allocate_portfolio`,
+and `seal_passport`.
+
+- `id` (required string), `title` (optional string), `currency` (default `"USD"`),
+  `horizon` (default `"project"`), `decision_party` (default `"decision_maker"`;
+  **required** when `actions` reference more than one party).
+- `case_limits` (optional `{limit_name: LimitStatus}`): case-wide external
+  prerequisites gating all non-baseline actions.
+- `limit_policies` (optional `{limit_name: {"max_breach_probability": float}}`):
+  per-limit breach probability ceiling in `[0.0, 1.0)`. **Default is strictly
+  `0.0`** (zero-tolerance veto). Any non-zero tolerance and computed residual
+  `posterior_breach_probability` are printed verbatim in `decision_record.display`.
+- `worlds` (or `continuous_prior`), `current_channel` (defaults to `"blind"`),
+  `candidate_channels` (optional list).
+- `observations` (optional list of `{"channel_id": str, "signal": str}`):
+  applies exact Bayes updating over the declared channel. Zero-likelihood
+  contradictions (`P(signal) == 0`) raise `EvidenceContradictionError`.
+- `limit_verifications` (optional list of `{"limit": str, "status": "pass" | "breach", "evidence": str}`):
+  explicit recorded verifications updating named `case_limits` on follow-up.
+- `actions` (required non-empty list):
+  - `id`, `label`, `is_baseline` (default `false`; only a zero-capital,
+    zero-change baseline is exempt from intervention blocks), `capital` (`>= 0`),
+    `limits` (action-wide limits), `limits_by_world` (optional `{world_id: {limit: LimitStatus}}`),
+    `outcomes_by_world` (`{world_id: [ValueVector, ...]}`), OR
+    `parametric_outcomes` (for `continuous_prior` worlds: `capture_intercept`,
+    `capture_slope`, `real` linear specs, and `limit_rules` on `facts.x`).
+
+### Net Financial Objective & Interval Decision Rules
+
+1. **Objective scope:** Only `ValueVector`s with `party == case.decision_party`,
+   `kind == "change"`, and `capture.currency == case.currency` contribute to an
+   action's financial objective. Mismatched `period` values on such vectors
+   raise `ValidationError`. All `"stock"`/`"flow"` vectors, other parties'
+   `capture`, and all `real` entries are preserved in `two_ledger_accounts`.
+2. **Admissibility under posterior `P(· | signal)`:** For each limit `L` on
+   action `a`:
+   - Any `"unverified"` status on `case_limits`, `action.limits`, or `(a, w)`
+     with `P(w | signal) > 0` hard-blocks `a`.
+   - Otherwise `p_breach(a, L | signal) = sum_{w : L(a, w) == "breach"} P(w | signal)`
+     must satisfy `p_breach <= max_breach_probability(L)`.
+3. **Interval `capture.amount`:**
+   - In `evaluate_case`, intervals propagate exactly as `[net_low, net_high]`.
+     A single verdict/recommendation is emitted only when it strictly dominates
+     every rival across the entire interval box (`net_low >= rival.net_high`
+     with `interval_status: "invariant"`); otherwise `verdict` is
+     `"indeterminate_interval"` naming both pessimistic (`low`) and optimistic
+     (`high`) winners.
+   - In `allocate_portfolio`, `decision_party` `capture.amount` must be a point
+     scalar (intervals raise `ValidationError`).
+
+---
+
+## 2. The 6 Curated Read-Only MCP Tools
+
+`information-physics-mcp` exposes exactly **6 read-only tools** (keeping the
+4-server Exergy Lab stack at **56 domain tools + 2 router tools = 58 <= 60**),
+preserving `McpSession`, `TOOLS`, `handle_request`, `SERVER_NAME`, and `main`.
+
+| # | MCP Tool | Role |
+| :-: | :--- | :--- |
+| 1 | `audit_evidence` | Channel blindness (`completely_hidden_pairs` with `TV == 0` and `insufficiently_separated_pairs` under `limit_policies`/claim thresholds), DPI bits, claim identification, and Resource-Bounded Identifiability (`B*` + `monotone_evsi_verified`). |
+| 2 | `evaluate_case` | Unified Bayesian decision gate (including `observations` & `limit_verifications`): Blindness Audit, Two-Ledger per-party accounts, Commitment Verdict (`commit_now` \| `upgrade_channel` \| `do_not_commit` \| `blocked_by_limit` \| `indeterminate_interval`), signal playbook, exact `channel_cost_ceilings`, `minimax_regret`, `value_if_passed` (single and joint), and mandatory `decision_record.display`. |
+| 3 | `allocate_portfolio` | Exact Branch-and-Bound Multiple-Choice Knapsack (MCKP) capital & measurement allocator supported by Lean 4 machine-checked supporting lemmas (`dominance_pruning_exact`, `relaxation_certificate_exact`, `voc_nonnegative`), with Bienstock `max_projects` cap, `expected` vs `worst_case_peak` capital, multi-period `periods` (discounting financial NPV only; never discounting physical `real` totals), VoC gain vs greedy, and automatic limit quarantine. |
+| 4 | `audit_capture_gap` | Conservative interval Capture Gap (`[capture_low - attributed_high, capture_high - attributed_low]`) with explicit `gap_blockers` when unit, period, monetary basis, evidence, or exclusivity do not match, plus conservative Attribution Closure (`overissued` iff `S_low > W_high`; `within_consequence` iff `S_high <= W_low`; `possible_overissuance` otherwise). |
+| 5 | `seal_passport` | Computes or verifies `result == compute(kind, input)` and seals `(kind, input, result, parent_passport_digest)` into a canonical v2 SHA-256 Real-Value Passport. Rejects forged or mismatched results. |
+| 6 | `verify_passport` | Checks `digest_valid`, re-executes `input` to verify `reproduced: true/false`, checks `parent_chain_valid` when `parent_passport` is supplied, and returns explicit scope and non-claims (supports v2 and legacy v1 read verification). |
+
+---
+
+## 3. Exergy Lab Companion Bridge (`exergy_bridge.py`)
+
+All thermodynamic helpers remain pure stdlib and live exclusively in
+`exergy_bridge.py` and `_exergy_math.py`:
+- Canonical `T0 = 20.0 C` (293.15 K), `entropy_from_exergy(mwh_ex, sink_c)`,
+  `exergy_cost_from_currency(cost, exergy_price)`, and `breakeven_exergy_price`.
+- `from_exergy_match(match)` -> `ValueVector`
+- `from_exergy_ledger_record(record)` -> `Case` (preserving `F0` as `"blind"`)
+- `from_imperative_result(result)` -> `Case`
+
+---
+
+## 4. Migration Table (`v0.4.1` -> `v1.0.0`)
+
+`v1.0.0` is a clean break with no legacy shims.
+
+| `v0.4.1` MCP Tool / Concept | `v1.0.0` Replacement |
+| :--- | :--- |
+| `compute_channel_projection` | `audit_evidence` (`compare_distributions`) |
+| `evaluate_channel_identification` | `audit_evidence` (`claim`) |
+| `evaluate_resource_bounded_identifiability` | `audit_evidence` (`candidate_channels` with `budget_units` + `authorized_budget_units`) |
+| `evaluate_decision_policy` | `evaluate_case` |
+| `price_measurement` | `evaluate_case` (or `exergy_bridge.exergy_measurement_case(...)` -> `evaluate_case`) |
+| `build_real_value_account` | `ValueVector` inside `evaluate_case` / Python `build_value_vector` / CLI `ledger` |
+| `allocate_decision_portfolio` | `allocate_portfolio` |
+| `rank_measurement_portfolio` | `allocate_portfolio` |
+| `export_value_case` | `seal_passport` |
+| `verify_value_case` | `verify_passport` |
+| *(new in public MIT core)* | `audit_capture_gap` |
+
+---
+
+## 5. Planned v1.1 Extensions (Explicitly Deferred Out of v1.0)
+
+1. **`shared_channels` in `allocate_portfolio`:** Cross-case shared diligence checks paying cost once across linked cases inside exact MCKP.
+2. **Exact connected `prior_flip_bounds`:** Breakpoint enumeration across all piecewise-linear kinks and pairwise intersections of `V_blind(t)` and `EVSI_c(t)` returning the exact connected `[p_min, p_max]` around the current prior plus `disconnected_regimes_exist`.
