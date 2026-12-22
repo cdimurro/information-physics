@@ -5,13 +5,19 @@ from __future__ import annotations
 import pytest
 
 from information_physics import (
+    SCOPE_AND_NONCLAIMS,
     BridgeError,
+    PassportError,
     ValidationError,
     allocate_portfolio,
     audit_capture_gap,
+    audit_evidence,
     evaluate_case,
     from_exergy_ledger_record,
     from_imperative_result,
+    get_schema,
+    seal_passport,
+    verify_passport,
 )
 from information_physics.exergy_bridge import from_exergy_match
 
@@ -124,6 +130,48 @@ def test_capture_gap_rejects_string_booleans():
     side = _side(exclusivity_verified="false")
     with pytest.raises(ValidationError, match="must be true or false"):
         audit_capture_gap({"capture": side, "attributed_value": _side()})
+
+
+@pytest.mark.parametrize("supplied", [[], ["Audited by the supplier."]])
+def test_callers_cannot_remove_the_standard_nonclaims(supplied):
+    template = get_schema("seal_passport")["template"]
+    passport = seal_passport({**template, "scope_and_nonclaims": supplied})
+    assert set(SCOPE_AND_NONCLAIMS) | set(supplied) <= set(passport["scope_and_nonclaims"])
+    report = verify_passport({"passport": {**passport, "scope_and_nonclaims": []}})
+    assert set(SCOPE_AND_NONCLAIMS) <= set(report["scope_and_nonclaims"])
+    with pytest.raises(PassportError, match="list of strings"):
+        seal_passport({**template, "scope_and_nonclaims": "certified"})
+
+
+def test_channel_ranking_never_nets_claim_units_against_currency():
+    def channel(channel_id, accuracy, cost):
+        return {
+            "id": channel_id,
+            "observes": {"mode": "accuracy", "value": accuracy},
+            "cost": {"amount": cost, "currency": "USD"},
+        }
+
+    result = audit_evidence(
+        {
+            "worlds": [{"id": "fail", "probability": 0.4}, {"id": "pass", "probability": 0.6}],
+            "current_channel": {"id": "c0", "observes": {"mode": "blind"}},
+            "candidate_channels": [
+                channel("cheap_weak", 0.75, 1),
+                channel("costly_strong", 0.95, 1_000_000),
+            ],
+            "claim": {
+                "value_by_world": {"fail": 0.7, "pass": 1.4},
+                "threshold": 1.0,
+                "relation": "at_least",
+            },
+        }
+    )
+    rows = result["ranked_channel_upgrades"]
+    assert [row["channel_id"] for row in rows] == ["costly_strong", "cheap_weak"]
+    current = result["claim_audit"]["evsi"]
+    for row in rows:
+        assert row["evsi_gain_over_current"] == round(row["evsi"] - current, 12)
+        assert "net_gain_over_current" not in row
 
 
 def test_attribution_closure_blocks_unstated_fidelity_and_period():

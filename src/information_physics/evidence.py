@@ -218,14 +218,14 @@ def audit_evidence(payload: Mapping[str, Any]) -> Dict[str, Any]:
             c_res = eval_claim_channel(
                 comp, prior, claim_values, threshold, relation, breach_flags, max_bp
             )
-            gain = c_res["evsi"] - cur_evsi
             row["evsi"] = c_res["evsi"]
-            row["net_gain_over_current"] = round(gain - comp.channel.cost.amount, 12)
+            # EVSI is in claim units and cost is in currency, so the two are never netted.
+            row["evsi_gain_over_current"] = round(c_res["evsi"] - cur_evsi, 12)
         upgrades.append(row)
     upgrades.sort(
         key=lambda r: (
             r["remaining_completely_hidden_pairs"] + r["remaining_insufficiently_separated_pairs"],
-            -float(r.get("net_gain_over_current", 0.0)),
+            -float(r.get("evsi_gain_over_current", 0.0)),
             r["cost_amount"],
             r["channel_id"],
         )

@@ -44,6 +44,16 @@ class PassportError(ValueError):
     """Raised when a passport payload is malformed, forged, or unsupported."""
 
 
+def _with_standard_nonclaims(extra: Any) -> list:
+    """Callers may add non-claims but never remove or replace the standard ones."""
+    if extra is None:
+        extra = []
+    if not isinstance(extra, (list, tuple)):
+        raise PassportError("scope_and_nonclaims must be a list of strings")
+    added = [str(item) for item in extra if item not in SCOPE_AND_NONCLAIMS]
+    return list(SCOPE_AND_NONCLAIMS) + added
+
+
 def compute_kind(kind: str, input_payload: Mapping[str, Any]) -> Dict[str, Any]:
     """Deterministically execute a supported v1.1 engine kind on input_payload."""
     if kind == "audit_evidence":
@@ -114,8 +124,7 @@ def seal_passport(payload: Mapping[str, Any]) -> Dict[str, Any]:
     provenance = payload.get("provenance") or {}
     if not isinstance(provenance, Mapping):
         raise PassportError("provenance must be an object")
-    raw_scope = payload.get("scope_and_nonclaims")
-    scope = list(raw_scope) if isinstance(raw_scope, (list, tuple)) else list(SCOPE_AND_NONCLAIMS)
+    scope = _with_standard_nonclaims(payload.get("scope_and_nonclaims"))
 
     doc: Dict[str, Any] = {
         "schema": PASSPORT_SCHEMA_V2,
@@ -173,7 +182,7 @@ def verify_passport(
             "recomputed_digest": recomputed,
             "certifies_source_truth": False,
             "authorizes_spending": False,
-            "scope_and_nonclaims": list(doc.get("scope_and_nonclaims", [])),
+            "scope_and_nonclaims": _with_standard_nonclaims(doc.get("scope_and_nonclaims")),
         }
 
     if schema != PASSPORT_SCHEMA_V2:
@@ -224,7 +233,7 @@ def verify_passport(
         "recomputed_digest": recomputed,
         "certifies_source_truth": False,
         "authorizes_spending": False,
-        "scope_and_nonclaims": list(doc.get("scope_and_nonclaims", [])),
+        "scope_and_nonclaims": _with_standard_nonclaims(doc.get("scope_and_nonclaims")),
     }
     if reproduction_error is not None:
         out["reproduction_error"] = reproduction_error

@@ -18,6 +18,7 @@ from ._schemas_primitives import (
 )
 from ._schemas_tools import TOOL_SCHEMAS
 from ._templates import TEMPLATES
+from .passport import seal_passport
 
 __all__ = [
     "ACTION_SCHEMA",
@@ -35,6 +36,9 @@ __all__ = [
     "get_schema",
     "list_schemas",
 ]
+
+# A verify template needs a matching digest, so seal the starter input instead of hard-coding one.
+TEMPLATES["verify_passport"] = {"passport": seal_passport(TEMPLATES["seal_passport"])}
 
 
 def list_schemas() -> List[str]:

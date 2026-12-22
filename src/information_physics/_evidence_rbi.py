@@ -147,7 +147,6 @@ def audit_rbi_ladder(
             "computational_gap": round(max(0.0, res["evpi"] - res["evsi"]), 12),
             "cost_amount": cost_amt,
             "cost_currency": comp.channel.cost.currency,
-            "net_voc": round(res["evsi"] - cost_amt, 12),
             "resources": [r.to_dict() for r in comp.channel.cost.resources],
         }
         ladder.append(row)
@@ -162,7 +161,6 @@ def audit_rbi_ladder(
         "minimum_identifying_budget_b_star": b_star,
         "admissible_under_budget": admissible,
         "computational_gap": None if active_row is None else active_row["computational_gap"],
-        "active_net_voc": None if active_row is None else active_row["net_voc"],
         "active_resources": [] if active_row is None else active_row["resources"],
         "monotone_evsi_verified": monotone_ok,
         "ladder": ladder,

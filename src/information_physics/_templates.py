@@ -90,12 +90,6 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
             },
         ],
     },
-    "allocate_portfolio": {
-        "budget_currency": 150000,
-        "max_projects": 2,
-        "capital_basis": "expected",
-        "cases": [],
-    },
     "audit_capture_gap": {
         "id": "starter-gap",
         "capture": {
@@ -124,6 +118,7 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
                 "amount": 700,
                 "unit": "tCO2e",
                 "period": "2026",
+                "fidelity": "F2",
             },
             {
                 "id": "issuer_b",
@@ -131,9 +126,41 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
                 "amount": 550,
                 "unit": "tCO2e",
                 "period": "2026",
+                "fidelity": "F2",
             },
         ],
     },
-    "seal_passport": {"kind": "audit_capture_gap", "input": {}},
-    "verify_passport": {"passport": {}, "parent_passport": None},
+}
+
+_UPGRADE_CASE: Dict[str, Any] = {
+    "id": "starter-upgrade",
+    "currency": "USD",
+    "decision_party": "operator",
+    "worlds": [{"id": "base", "probability": 1.0}],
+    "actions": [
+        {"id": "wait", "is_baseline": True, "capital": 0, "outcomes_by_world": {"base": []}},
+        {
+            "id": "upgrade",
+            "capital": 40000,
+            "outcomes_by_world": {
+                "base": [
+                    {
+                        "party": "operator",
+                        "kind": "change",
+                        "capture": {"amount": 70000, "currency": "USD"},
+                    }
+                ]
+            },
+        },
+    ],
+}
+TEMPLATES["allocate_portfolio"] = {
+    "budget_currency": 150000,
+    "max_projects": 2,
+    "capital_basis": "expected",
+    "cases": [TEMPLATES["evaluate_case"], _UPGRADE_CASE],
+}
+TEMPLATES["seal_passport"] = {
+    "kind": "audit_capture_gap",
+    "input": TEMPLATES["audit_capture_gap"],
 }

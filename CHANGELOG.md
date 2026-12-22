@@ -15,6 +15,9 @@ Clean v1.1 schema overhaul aligning Information Physics around its standalone th
 - A field with the wrong JSON type, such as a list where an object is expected, raises `ValidationError` instead of crashing or being ignored.
 - A possible world that omits a per-world limit counts as `unverified`, not `pass`, unless the action or case declares that limit `pass`.
 - `audit_capture_gap` treats unstated fidelity as `F0`, requires `exclusivity_verified: true` on both gap sides, rejects non-boolean `exclusivity_verified`, and requires a period on the consequence and every claim.
+- Passport callers can add `scope_and_nonclaims` entries but can no longer remove or replace the standard ones.
+- `audit_evidence` and its budget ladder no longer subtract a currency cost from an EVSI in claim units. `net_gain_over_current` is replaced by `evsi_gain_over_current`, and `net_voc` / `active_net_voc` are removed.
+- Every starter template from `schema <tool> --template` now runs unchanged.
 - Bridge adapters no longer invent figures. `from_exergy_ledger_record` requires energy, price, capital, and sensor cost, and now reads `energy_mwh` from ledger records. `from_imperative_result` requires its economics and exergy figures and leaves a missing permit `unverified`. `from_exergy_match` treats unstated fidelity as `F0`.
 
 ### Added
